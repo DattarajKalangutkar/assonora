@@ -10,7 +10,7 @@ function api_db(): mysqli
 
     mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
     try {
-        $connection = new mysqli(API_DB_HOST, API_DB_USER, API_DB_PASSWORD, API_DB_NAME);
+        $connection = new mysqli(API_DB_HOST, API_DB_USER, API_DB_PASSWORD, API_DB_NAME, API_DB_PORT);
         $connection->set_charset('utf8mb4');
     } catch (mysqli_sql_exception $exception) {
         error_log('Assonora API database connection failed: ' . $exception->getMessage());

@@ -265,6 +265,9 @@
     }
     form.querySelector('.booking-provider .showcase-verified').textContent = profile.verification_status === 'verified' ? '✓ Verified' : 'Provider';
     form.querySelector('.showcase-lead').textContent = `Send a service request to ${profile.full_name}. You can confirm the details together later.`;
+    if (profile.services?.length) {
+      message(form, `${profile.full_name}'s details and ${profile.services.length} available services are ready. Choose a service and complete the form to send your request.`);
+    }
     form.addEventListener('submit', async (event) => {
       event.preventDefault();
       if (!token()) {

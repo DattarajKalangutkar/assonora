@@ -20,7 +20,7 @@ if (strlen($demoPassword) < 12) {
 }
 
 mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
-$connection = new mysqli(API_DB_HOST, API_DB_USER, API_DB_PASSWORD, API_DB_NAME);
+$connection = new mysqli(API_DB_HOST, API_DB_USER, API_DB_PASSWORD, API_DB_NAME, API_DB_PORT);
 $connection->set_charset('utf8mb4');
 
 /** @param list<mixed> $values */

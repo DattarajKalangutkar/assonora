@@ -18,7 +18,7 @@ if ($name === '' || strlen($name) > 120 || !filter_var($email, FILTER_VALIDATE_E
 
 mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
 try {
-    $connection = new mysqli(API_DB_HOST, API_DB_USER, API_DB_PASSWORD, API_DB_NAME);
+    $connection = new mysqli(API_DB_HOST, API_DB_USER, API_DB_PASSWORD, API_DB_NAME, API_DB_PORT);
     $connection->set_charset('utf8mb4');
     $statement = $connection->prepare('INSERT INTO users (full_name, email, phone, password_hash, role, status) VALUES (?, ?, ?, ?, \'admin\', \'active\')');
     $phone = '';
