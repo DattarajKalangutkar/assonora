@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f8f6">
+  <title>Provider settings | Assonora</title>
+  <link rel="stylesheet" href="../styles.css">
+</head>
+<body class="showcase-page">
+  <main class="showcase-shell">
+    <header class="categories-header"></header>
+    <section class="dashboard-heading provider-settings-heading">
+      <div>
+        <p class="categories-eyebrow">Provider workspace</p>
+        <h1>Profile and account settings</h1>
+        <p>Keep your public listing and sign-in details up to date.</p>
+      </div>
+    </section>
+    <div class="provider-settings-grid">
+      <section class="showcase-panel provider-settings-card">
+        <div class="showcase-panel-heading">
+          <div><p class="categories-eyebrow">Your public listing</p><h2>Profile details</h2></div>
+          <span class="provider-settings-icon" aria-hidden="true">◎</span>
+        </div>
+        <p class="provider-settings-intro">Customers can see these details when they view your provider page.</p>
+        <form id="provider-profile-form" class="provider-settings-form">
+          <div class="provider-settings-fields">
+            <label class="showcase-label">Full name<input name="full_name" required autocomplete="name"></label>
+            <label class="showcase-label">Mobile number<input name="phone" type="tel" required autocomplete="tel"></label>
+            <label class="showcase-label">Business name<input name="business_name" autocomplete="organization"></label>
+            <label class="showcase-label">Service area<input name="service_area" required></label>
+            <label class="showcase-label">Address<input name="address" autocomplete="street-address"></label>
+            <label class="showcase-label">Availability<select name="availability_status"><option value="available">Available</option><option value="busy">Busy</option><option value="unavailable">Unavailable</option></select></label>
+            <label class="showcase-label provider-settings-wide">About your work<textarea name="bio" rows="3" maxlength="4000" placeholder="Tell customers about your experience and the work you do."></textarea></label>
+            <label class="showcase-label provider-settings-wide">Profile photo<input name="photo" type="file" accept="image/jpeg,image/png,image/webp"><small>JPG, PNG or WebP, up to 5 MB.</small></label>
+          </div>
+          <div class="provider-settings-actions"><span>Changes appear on your public listing.</span><button class="showcase-submit" type="submit">Save profile</button></div>
+        </form>
+      </section>
+    </div>
+  </main>
+  <script src="app.js" defer></script>
+</body>
+</html>

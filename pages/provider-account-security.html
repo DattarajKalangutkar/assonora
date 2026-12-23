@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f8f6">
+  <title>Account security | Assonora Provider</title>
+  <link rel="stylesheet" href="../styles.css">
+</head>
+<body class="showcase-page">
+  <main class="showcase-shell">
+    <header class="categories-header"></header>
+    <section class="dashboard-heading provider-settings-heading">
+      <div>
+        <p class="categories-eyebrow">Provider workspace</p>
+        <h1>Account security</h1>
+        <p>Manage the password you use to sign in to Assonora.</p>
+      </div>
+    </section>
+    <div class="provider-settings-grid">
+      <section class="showcase-panel provider-settings-card provider-security-card">
+        <div class="showcase-panel-heading">
+          <div><p class="categories-eyebrow">Password</p><h2>Change your password</h2></div>
+          <span class="provider-settings-icon" aria-hidden="true">◇</span>
+        </div>
+        <p class="provider-settings-intro">Choose a strong password with at least 12 characters.</p>
+        <form id="password-change-form" class="provider-settings-form provider-password-form">
+          <label class="showcase-label">Current password<input name="current_password" type="password" required autocomplete="current-password"></label>
+          <label class="showcase-label">New password<input name="new_password" type="password" minlength="12" required autocomplete="new-password"><small>At least 12 characters.</small></label>
+          <div class="provider-settings-actions"><span>Your other signed-in sessions will end.</span><button class="showcase-submit" type="submit">Update password</button></div>
+        </form>
+      </section>
+    </div>
+  </main>
+  <script src="app.js" defer></script>
+</body>
+</html>

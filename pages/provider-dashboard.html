@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f8f6">
+  <title>Provider Dashboard | Assonora</title>
+  <link rel="stylesheet" href="../styles.css">
+</head>
+<body class="showcase-page">
+  <main class="showcase-shell provider-dashboard-page">
+    <header class="categories-header"></header>
+    <section class="dashboard-heading provider-dashboard-welcome">
+      <div>
+        <p class="categories-eyebrow provider-dashboard-date">Loading your workspace…</p>
+        <h1 class="provider-dashboard-title">Provider dashboard</h1>
+        <p>Keep track of requests, completed work, and your customer profile.</p>
+      </div>
+      <a class="showcase-action showcase-primary" href="provider-services.html">Manage services and rates</a>
+    </section>
+    <section class="metric-grid provider-dashboard-metrics" aria-label="Provider performance summary">
+      <article class="metric-card"><span class="metric-icon metric-blue" aria-hidden="true">◎</span><span>Profile views</span><strong>—</strong><small>Views in the last 30 days</small></article>
+      <article class="metric-card"><span class="metric-icon metric-green" aria-hidden="true">▣</span><span>Service requests</span><strong>—</strong><small>Requests received</small></article>
+      <article class="metric-card"><span class="metric-icon metric-indigo" aria-hidden="true">✓</span><span>Jobs completed</span><strong>—</strong><small>Completed bookings</small></article>
+      <article class="metric-card"><span class="metric-icon metric-gold" aria-hidden="true">★</span><span>Average rating</span><strong>—</strong><small>Customer feedback</small></article>
+    </section>
+    <section class="provider-dashboard-content">
+      <section class="showcase-panel dashboard-requests" id="provider-requests">
+        <div class="showcase-panel-heading">
+          <div><p class="categories-eyebrow">Your incoming work</p><h2>Recent service requests</h2></div>
+          <span class="provider-panel-note">Respond promptly to keep customers updated</span>
+        </div>
+        <p class="api-empty">Loading service requests…</p>
+      </section>
+      <aside class="showcase-panel provider-dashboard-profile">
+        <div class="showcase-panel-heading">
+          <div><p class="categories-eyebrow">Your customer-facing page</p><h2>Provider profile</h2></div>
+          <span class="provider-profile-mark" aria-hidden="true">◎</span>
+        </div>
+        <p>Keep your contact details, service area, availability, and service prices up to date so customers know what to expect.</p>
+        <div class="provider-dashboard-actions">
+          <a class="showcase-action" href="provider-settings.html">Edit profile</a>
+        </div>
+      </aside>
+    </section>
+  </main>
+  <script src="app.js" defer></script>
+</body>
+</html>

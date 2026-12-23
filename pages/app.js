@@ -1,0 +1,900 @@
+(() => {
+  'use strict';
+
+  const apiFile = new URL('../api/index.php', window.location.href);
+  const tokenKey = 'assonora_api_token';
+  const token = () => sessionStorage.getItem(tokenKey) || '';
+  const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
+  const formatRate = (rate, rateType) => {
+    if (rate === null || rate === undefined) return 'Price after inspection';
+    const amount = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 2 }).format(Number(rate));
+    if (rateType === 'inspection_required') return 'Price after inspection';
+    return `${rateType === 'starting_from' ? 'From ' : ''}₹${amount}`;
+  };
+
+  async function request(route, options = {}) {
+    const url = new URL(apiFile.href);
+    url.searchParams.set('route', route);
+    for (const [key, value] of Object.entries(options.query || {})) {
+      if (value !== '' && value !== null && value !== undefined) url.searchParams.set(key, String(value));
+    }
+    const headers = new Headers(options.headers || {});
+    if (options.body && !(options.body instanceof FormData)) headers.set('Content-Type', 'application/json');
+    if (token() && options.auth !== false) headers.set('Authorization', `Bearer ${token()}`);
+    const response = await fetch(url, { method: options.method || 'GET', headers, body: options.body instanceof FormData ? options.body : options.body ? JSON.stringify(options.body) : undefined });
+    if (response.ok && response.headers.get('content-type')?.includes('application/json')) return response.json();
+    const error = response.headers.get('content-type')?.includes('application/json') ? await response.json() : { message: 'The request could not be completed.' };
+    if (response.status === 401 && token()) {
+      sessionStorage.removeItem(tokenKey);
+      if (!window.location.pathname.endsWith('/login.html')) window.location.href = `login.html?next=${encodeURIComponent(window.location.pathname + window.location.search)}`;
+    }
+    throw new Error(error.message || 'The request could not be completed.');
+  }
+
+  function message(container, text, kind = 'info') {
+    if (!container) return;
+    let box = container.querySelector('.api-message');
+    if (!box) {
+      box = document.createElement('p');
+      box.className = 'api-message';
+      container.prepend(box);
+    }
+    box.textContent = text;
+    box.dataset.kind = kind;
+    box.setAttribute('role', kind === 'error' ? 'alert' : 'status');
+  }
+
+  function setBusy(button, busy, label = 'Please wait…') {
+    if (!button) return;
+    if (busy) {
+      button.dataset.originalText = button.textContent;
+      button.disabled = true;
+      button.textContent = label;
+    } else {
+      button.disabled = false;
+      button.textContent = button.dataset.originalText || button.textContent;
+    }
+  }
+
+  async function upload(file, purpose) {
+    const data = new FormData();
+    data.append('file', file);
+    data.append('purpose', purpose);
+    const result = await request('uploads', { method: 'POST', body: data });
+    return result.data;
+  }
+
+  async function loadHome() {
+    const categoryGrid = document.querySelector('.home-category-grid');
+    const providerGrid = document.querySelector('.home-provider-grid');
+    const [categoryResult, providerResult] = await Promise.all([request('categories', { auth: false }), request('providers', { auth: false })]);
+    if (categoryGrid) categoryGrid.innerHTML = categoryResult.data.length ? categoryResult.data.map((item) => `<a class="home-category-card" href="providers.html?category_id=${item.id}"><span class="home-category-icon">${esc(item.icon || item.name.slice(0, 2).toUpperCase())}</span><span><strong>${esc(item.name)}</strong><small>${esc(item.description || 'Browse local providers')}</small></span><b aria-hidden="true">↗</b></a>`).join('') : '<p class="api-empty">No services are listed yet.</p>';
+    if (providerGrid) {
+      providerGrid.innerHTML = providerResult.data.length ? providerResult.data.slice(0, 4).map((provider) => `<article class="home-provider-card"><div class="home-provider-avatar avatar-sage">${provider.profile_image_path ? `<img src="${esc(new URL(provider.profile_image_path, window.location.href).href)}" alt="">` : esc(provider.full_name.split(/\s+/).map((part) => part[0]).slice(0, 2).join(''))}<span class="home-verified">✓</span></div><div class="home-provider-info"><p class="home-provider-category">${esc(provider.categories || 'Local provider')}</p><h3>${esc(provider.full_name)}</h3><p class="home-provider-meta"><span class="home-stars">★ ${esc(provider.rating)}</span><span>${esc(provider.review_count)} reviews</span></p><p class="home-provider-place">${esc(provider.service_area)}</p><a class="home-provider-link" href="provider-profile.html?id=${provider.id}">View services →</a></div></article>`).join('') : '<p class="api-empty">No providers are listed yet. Please check back soon.</p>';
+    }
+    document.querySelectorAll('.home-search').forEach((form) => form.addEventListener('submit', (event) => {
+      event.preventDefault();
+      const query = form.querySelector('input')?.value.trim() || '';
+      window.location.href = `providers.html?q=${encodeURIComponent(query)}`;
+    }));
+  }
+
+  async function loadCategories() {
+    const grid = document.querySelector('.categories-grid');
+    if (!grid) return;
+    const categories = (await request('categories', { auth: false })).data;
+    const selected = new URLSearchParams(window.location.search).get('category_id');
+    grid.innerHTML = categories.length ? categories.map((category) => `<a class="service-card" href="providers.html?category_id=${category.id}"><span class="service-icon" aria-hidden="true">${esc(category.icon || '✦')}</span><span class="service-copy"><strong>${esc(category.name)}</strong><small>${esc(category.description || 'Browse local providers')}</small></span><span class="service-arrow" aria-hidden="true">→</span></a>`).join('') : '<p class="api-empty">No services are listed yet.</p>';
+    const total = document.querySelector('.categories-section-heading>span');
+    if (total) total.textContent = `${categories.length} local services`;
+    if (selected) {
+      const category = categories.find((item) => String(item.id) === selected);
+      if (category) document.querySelector('.categories-section-heading h2').textContent = category.name;
+    }
+    const popular = document.querySelector('.categories-popular ol');
+    if (popular) popular.innerHTML = categories.length ? categories.slice(0, 5).map((category) => `<li><a href="providers.html?category_id=${category.id}"><span class="popular-icon">${esc(category.icon || '✦')}</span><span>${esc(category.name)}</span><strong>Browse</strong></a></li>`).join('') : '<li><span>No services are listed yet.</span></li>';
+  }
+
+  async function loadMobileView() {
+    const categories = (await request('categories', { auth: false })).data;
+    const list = document.querySelector('.phone-categories');
+    if (!list) return;
+    list.innerHTML = categories.length
+      ? categories.slice(0, 3).map((category) => `<a href="providers.html?category_id=${category.id}"><span>${esc(category.icon || '✦')}</span>${esc(category.name)}</a>`).join('')
+      : '<p class="api-empty">No services are listed yet.</p>';
+  }
+  async function loadProviders() {
+    const list = document.querySelector('.showcase-provider-list');
+    if (!list) return;
+    const params = new URLSearchParams(window.location.search);
+    const [result, categories, serviceResult] = await Promise.all([request('providers', { auth: false, query: { category_id: params.get('category_id'), service_id: params.get('service_id'), q: params.get('q'), sort: params.get('sort') || 'rating' } }), request('categories', { auth: false }), request('services', { auth: false })]);
+    const heading = document.querySelector('.showcase-listing-head h1');
+    let breadcrumbLabel = 'All providers';
+    if (heading) {
+      const category = categories.data.find((item) => String(item.id) === params.get('category_id'));
+      const service = serviceResult.data.find((item) => String(item.id) === params.get('service_id'));
+      breadcrumbLabel = service?.name || category?.name || 'All providers';
+      heading.textContent = service ? `${service.name} providers in Assonora` : category ? `${category.name} providers in Assonora` : 'Local providers in Assonora';
+    }
+    const breadcrumb = document.querySelector('.providers-current-crumb');
+    if (breadcrumb) breadcrumb.textContent = breadcrumbLabel;
+    const sort = document.querySelector('.showcase-sort select');
+    if (sort) {
+      sort.value = params.get('sort') || 'rating';
+      sort.onchange = () => {
+        params.set('sort', sort.value);
+        window.location.search = params.toString();
+      };
+    }
+    let search = list.querySelector('.directory-search');
+    if (!search) {
+      search = document.createElement('form');
+      search.className = 'directory-search';
+      search.innerHTML = '<label><span class="visually-hidden">Search providers</span><input type="search" name="q" placeholder="Search providers or location"></label><button type="submit">Search</button>';
+      list.before(search);
+    }
+    search.querySelector('input').value = params.get('q') || '';
+    search.addEventListener('submit', (event) => {
+      event.preventDefault();
+      params.set('q', search.querySelector('input').value.trim());
+      window.location.search = params.toString();
+    }, { once: true });
+    list.querySelectorAll('.showcase-provider-row,.showcase-pagination,.directory-empty,.api-empty').forEach((node) => node.remove());
+    if (!result.data.length) {
+      list.insertAdjacentHTML('afterbegin', '<p class="api-empty directory-empty">No providers match yet. Try another service or search.</p>');
+      return;
+    }
+    result.data.forEach((provider) => {
+      const initials = provider.full_name.split(/\s+/).map((part) => part[0]).slice(0, 2).join('');
+      const phoneLink = provider.phone ? `<a class="showcase-action showcase-call" href="tel:${encodeURIComponent(provider.phone)}">Call</a><a class="showcase-action showcase-whatsapp" href="https://wa.me/${encodeURIComponent(provider.phone.replace(/\D/g, ''))}">WhatsApp</a>` : '';
+      const price = provider.starting_price === null || provider.starting_price === undefined ? 'Price after inspection' : `Services from ₹${new Intl.NumberFormat('en-IN', { maximumFractionDigits: 2 }).format(Number(provider.starting_price))}`;
+      list.insertAdjacentHTML('beforeend', `<article class="showcase-provider-row"><div class="showcase-person-avatar avatar-one">${provider.profile_image_path ? `<img src="${esc(new URL(provider.profile_image_path, window.location.href).href)}" alt="">` : esc(initials)}</div><div class="showcase-person-copy"><h2>${esc(provider.full_name)} <span class="showcase-verified">✓ Verified</span></h2><p class="showcase-rating">★ ${esc(provider.rating)} <span>(${esc(provider.review_count)} reviews)</span></p><p>${esc(provider.experience_years)} years experience</p><p class="showcase-place">⌖ ${esc(provider.service_area)}</p><p>${esc(provider.categories || '')} · <strong class="provider-starting-price">${esc(price)}</strong></p></div><div class="showcase-provider-actions">${phoneLink}<a class="showcase-action showcase-profile" href="provider-profile.html?id=${provider.id}">View profile</a></div></article>`);
+    });
+  }
+
+  async function loadProfile() {
+    if (token()) {
+      try {
+        const account = (await request('auth/me')).data.user;
+        if (account.role === 'provider') mountProviderSidebar(account);
+      } catch { /* Public profile details remain available when session lookup fails. */ }
+    }
+    const id = new URLSearchParams(window.location.search).get('id');
+    if (!id) {
+      document.querySelector('.profile-layout')?.replaceChildren(Object.assign(document.createElement('p'), { textContent: 'Choose a provider from the service directory to view their profile.' }));
+      return;
+    }
+    const [profileResult, reviewResult] = await Promise.all([
+      request(`providers/${encodeURIComponent(id)}`, { auth: false }),
+      request('reviews', { auth: false, query: { provider_id: id } }),
+    ]);
+    const profile = profileResult.data;
+    const reviews = reviewResult.data || [];
+    const name = profile.full_name || 'Local provider';
+    document.title = `${name} | Assonora Local Services`;
+    document.querySelector('.profile-name h1').textContent = name;
+    document.querySelector('.profile-current-name').textContent = name;
+    document.querySelector('.profile-name p:last-child').textContent = `${profile.business_name || profile.services?.[0]?.category_name || 'Local provider'} · ${profile.experience_years || 0} years experience`;
+    document.querySelector('.profile-name .showcase-rating').innerHTML = `★ ${esc(profile.rating ?? 0)} <span>(${esc(profile.review_count ?? reviews.length)} reviews)</span>`;
+    document.querySelector('.profile-rating').textContent = `★ ${esc(profile.rating ?? 0)}`;
+    document.querySelector('.review-count').textContent = `(${esc(profile.review_count ?? reviews.length)})`;
+    document.querySelector('.profile-about>p:not(.categories-eyebrow)').textContent = profile.bio || 'This provider has not added a profile description yet.';
+    const facts = document.querySelectorAll('.profile-facts span');
+    facts[0].innerHTML = `⌖ <strong>${esc(profile.service_area || 'Service area not listed')}</strong>`;
+    facts[1].innerHTML = `◷ <strong>${esc(profile.experience_years || 0)} years experience</strong>`;
+    facts[2].innerHTML = `✓ <strong>${profile.verification_status === 'verified' ? 'Identity verified' : 'Verification pending'}</strong>`;
+    document.querySelector('.profile-service-area').textContent = profile.service_area || 'Service area not listed';
+    const serviceList = document.querySelector('.profile-services ul');
+    serviceList.innerHTML = (profile.services || []).map((service) => `<li><strong>${esc(service.service_name)}</strong> · ${esc(formatRate(service.rate, service.rate_type))}</li>`).join('') || '<li>No services have been added yet.</li>';
+    const bookingLink = document.querySelector('.profile-booking .showcase-primary');
+    if (bookingLink) bookingLink.href = `book-service.html?provider_id=${profile.id}`;
+    const call = document.querySelector('.profile-booking .showcase-call');
+    if (call && profile.phone) call.href = `tel:${encodeURIComponent(profile.phone)}`;
+    else call?.remove();
+    const whatsapp = document.querySelector('.profile-booking .showcase-whatsapp');
+    if (whatsapp && profile.phone) whatsapp.href = `https://wa.me/${encodeURIComponent(profile.phone.replace(/\D/g, ''))}`;
+    else whatsapp?.remove();
+    if (profile.profile_image_path) {
+      const avatar = document.querySelector('.profile-avatar');
+      avatar.innerHTML = `<img src="${esc(new URL(profile.profile_image_path, window.location.href).href)}" alt="${esc(name)}">`;
+    } else {
+      document.querySelector('.profile-avatar').textContent = name.split(/\s+/).map((part) => part[0]).slice(0, 2).join('').toUpperCase();
+    }
+    const reviewHost = document.querySelector('.profile-reviews');
+    const reviewRows = reviews.length ? reviews.map((review) => `<article class="review-item"><span class="review-avatar">${esc(review.customer_name.split(/\s+/).map((part) => part[0]).slice(0, 2).join(''))}</span><div><strong>${esc(review.customer_name)} <span class="showcase-rating">${'★'.repeat(Number(review.rating))} ${esc(review.rating)}.0</span></strong><p>${esc(review.review_text || 'No written comment.')}</p><small>${esc(review.created_at)}</small></div></article>`).join('') : '<p class="api-empty">No reviews have been submitted yet.</p>';
+    reviewHost.querySelector('.api-empty')?.remove();
+    reviewHost.insertAdjacentHTML('beforeend', reviewRows);
+  }
+  async function loadBooking() {
+    const form = document.querySelector('.booking-form');
+    if (!form) return;
+    const query = new URLSearchParams(window.location.search);
+    const providerId = query.get('provider_id');
+    const submitButton = form.querySelector('button[type="submit"]');
+    if (!providerId || !/^[1-9]\d*$/.test(providerId)) {
+      message(form, 'Choose a valid provider from the service directory before requesting a service.', 'error');
+      if (submitButton) submitButton.disabled = true;
+      return;
+    }
+    let profile;
+    try {
+      profile = (await request(`providers/${encodeURIComponent(providerId)}`, { auth: false })).data;
+    } catch (error) {
+      message(form, error.message || 'We could not load this provider. Please return to the directory and choose another provider.', 'error');
+      form.querySelector('.booking-provider strong').textContent = 'Provider unavailable';
+      form.querySelector('.booking-provider small').textContent = 'Please return to the directory and choose another provider.';
+      if (submitButton) submitButton.disabled = true;
+      return;
+    }
+    const serviceSelect = document.createElement('select');
+    serviceSelect.name = 'provider_service_id';
+    serviceSelect.required = true;
+    if (!profile.services?.length) {
+      message(form, 'This provider has not added any bookable services yet.', 'error');
+      if (submitButton) submitButton.disabled = true;
+    }
+    serviceSelect.innerHTML = '<option value="">Choose a service</option>' + (profile.services || []).map((service) => `<option value="${service.id}">${esc(service.service_name)} — ${esc(formatRate(service.rate, service.rate_type))}</option>`).join('');
+    const serviceLabel = document.createElement('label');
+    serviceLabel.className = 'showcase-label';
+    serviceLabel.innerHTML = 'Service <span>*</span>';
+    serviceLabel.append(serviceSelect);
+    const description = form.querySelector('textarea')?.closest('.showcase-label');
+    if (description) description.before(serviceLabel);
+    const timeSelect = form.querySelector('select:not([name="provider_service_id"])');
+    if (timeSelect) timeSelect.name = 'preferred_time';
+    const descriptionInput = form.querySelector('textarea');
+    if (descriptionInput) descriptionInput.name = 'problem_description';
+    const dateInput = form.querySelector('input[type="date"]');
+    if (dateInput) dateInput.name = 'preferred_date';
+    const addressInput = form.querySelector('input[type="text"]');
+    if (addressInput) addressInput.name = 'service_address';
+    const photoInput = form.querySelector('input[type="file"]');
+    if (photoInput) photoInput.name = 'photo';
+    const localToday = new Date();
+    const dateString = `${localToday.getFullYear()}-${String(localToday.getMonth() + 1).padStart(2, '0')}-${String(localToday.getDate()).padStart(2, '0')}`;
+    if (dateInput) {
+      dateInput.min = dateString;
+      if (!dateInput.value || dateInput.value < dateString) dateInput.value = dateString;
+    }
+    form.querySelector('.booking-provider strong').textContent = profile.full_name;
+    form.querySelector('.booking-provider small').textContent = `${profile.business_name || 'Local provider'} · ${profile.service_area}`;
+    const providerCrumb = document.querySelector('.booking-provider-crumb');
+    if (providerCrumb) {
+      providerCrumb.textContent = profile.full_name;
+      providerCrumb.href = `provider-profile.html?id=${profile.id}`;
+    }
+    form.querySelector('.booking-provider .showcase-verified').textContent = profile.verification_status === 'verified' ? '✓ Verified' : 'Provider';
+    form.querySelector('.showcase-lead').textContent = `Send a service request to ${profile.full_name}. You can confirm the details together later.`;
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      if (!token()) {
+        window.location.href = `login.html?next=${encodeURIComponent(window.location.pathname + window.location.search)}`;
+        return;
+      }
+      const button = submitButton;
+      setBusy(button, true, 'Sending request…');
+      try {
+        const photoFile = form.querySelector('input[type="file"]')?.files?.[0];
+        const photo = photoFile ? await upload(photoFile, 'service_request') : null;
+        const result = await request('bookings', { method: 'POST', body: {
+          provider_id: Number(providerId), provider_service_id: Number(serviceSelect.value),
+          problem_description: descriptionInput.value,
+          service_address: addressInput.value,
+          preferred_at: `${form.querySelector('input[type="date"]').value}T${timeSelect?.value.includes('Afternoon') ? '13:00' : timeSelect?.value.includes('Evening') ? '16:00' : '09:00'}`,
+          customer_photo_upload_id: photo?.id,
+        } });
+        form.innerHTML = `<div class="booking-success"><span>✓</span><p class="categories-eyebrow">Request sent</p><h1>Your request is on its way.</h1><p>Booking <strong>${esc(result.data.booking_code)}</strong> has been sent to ${esc(profile.full_name)}. You’ll see the provider’s response in your bookings and notifications.</p><a class="showcase-action showcase-primary" href="customer-dashboard.html">View my bookings →</a></div>`;
+      } catch (error) {
+        message(form, error.message, 'error');
+        setBusy(button, false);
+      }
+    });
+  }
+
+  async function requireRole(role) {
+    if (!token()) {
+      window.location.href = `login.html?next=${encodeURIComponent(window.location.pathname + window.location.search)}`;
+      return false;
+    }
+    try {
+      const { data } = await request('auth/me');
+      if (data.user.role !== role) {
+        window.location.href = data.user.role === 'admin' ? 'admin-dashboard.html' : data.user.role === 'provider' ? 'provider-dashboard.html' : 'customer-dashboard.html';
+        return false;
+      }
+      if (role === 'admin') mountAdminSidebar();
+      if (role === 'provider') mountProviderSidebar(data.user);
+    } catch {
+      return false;
+    }
+    return true;
+  }
+
+  function mountAdminSidebar() {
+    const shell = document.querySelector('main.showcase-shell');
+    if (!shell || shell.dataset.adminSidebarMounted === 'true') return;
+    shell.dataset.adminSidebarMounted = 'true';
+    shell.classList.add('admin-shell');
+    shell.querySelector('.categories-footer')?.remove();
+    const header = shell.querySelector('.categories-header') || document.createElement('header');
+    header.className = 'categories-header admin-common-header';
+    header.innerHTML = `<div class="categories-header-actions admin-common-actions"><span class="admin-header-user">Admin</span><button class="categories-login signout-button admin-icon-button" type="button" aria-label="Sign out" title="Sign out"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 17l5-5-5-5M15 12H3m9-7h5a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-5"/></svg></button></div>`;
+    if (!header.parentElement) shell.prepend(header);
+    const page = window.location.pathname.split('/').pop();
+    const items = [
+      ['admin-dashboard.html', 'Dashboard', '◈', page === 'admin-dashboard.html'],
+      ['admin-approvals.html', 'Provider approvals', '✓', page === 'admin-approvals.html'],
+      ['admin-activity.html', 'Recent activity', '◷', page === 'admin-activity.html'],
+      ['admin-bookings.html', 'Bookings', '▣', page === 'admin-bookings.html'],
+      ['admin-providers.html', 'Providers', '♙', page === 'admin-providers.html'],
+      ['provider-create.html', 'Register provider', '+', page === 'provider-create.html'],
+      ['admin-catalog.html', 'Services and rates', '≡', page === 'admin-catalog.html'],
+      ['admin-reports.html', 'Community reports', '◉', page === 'admin-reports.html'],
+    ];
+    const sidebar = document.createElement('aside');
+    sidebar.className = 'admin-sidebar';
+    sidebar.setAttribute('aria-label', 'Admin navigation');
+    sidebar.innerHTML = `<a class="admin-sidebar-brand" href="admin-dashboard.html"><span class="admin-sidebar-mark">A</span><span><strong>Assonora</strong><small>ADMIN WORKSPACE</small></span></a><p class="admin-sidebar-label">OPERATIONS</p><nav>${items.map(([href, label, icon, active]) => `<a href="${href}" class="${active ? 'is-current' : ''}" ${active ? 'aria-current="page"' : ''}><span class="admin-sidebar-icon" aria-hidden="true">${icon}</span>${label}</a>`).join('')}</nav><div class="admin-sidebar-foot"><span>Administrator access</span></div>`;
+    const content = document.createElement('div');
+    content.className = 'admin-workspace-main';
+    while (shell.firstChild) content.append(shell.firstChild);
+    const layout = document.createElement('div');
+    layout.className = 'admin-workspace-layout';
+    layout.append(sidebar, content);
+    shell.append(layout);
+    setUpSignOut();
+    showNotifications();
+  }
+
+  function mountProviderSidebar(user) {
+    const shell = document.querySelector('main.showcase-shell');
+    if (!shell || shell.dataset.providerSidebarMounted === 'true') return;
+    shell.dataset.providerSidebarMounted = 'true';
+    shell.classList.add('provider-shell');
+    const header = shell.querySelector('.categories-header') || document.createElement('header');
+    header.className = 'categories-header provider-common-header';
+    header.innerHTML = `<div class="categories-header-actions provider-common-actions"><span class="provider-header-name">${esc(user.full_name || 'Provider')}</span><button class="categories-login signout-button provider-icon-button" type="button" aria-label="Sign out" title="Sign out"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 17l5-5-5-5M15 12H3m9-7h5a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-5"/></svg></button></div>`;
+    if (!header.parentElement) shell.prepend(header);
+    const page = window.location.pathname.split('/').pop();
+    const hash = window.location.hash;
+    const items = [
+      ['provider-dashboard.html', 'Dashboard', '◈', page === 'provider-dashboard.html' && !hash],
+      ['provider-services.html', 'Services and rates', '≡', page === 'provider-services.html'],
+      ['provider-settings.html', 'Edit profile', '✎', page === 'provider-settings.html'],
+      ['provider-account-security.html', 'Account security', '◇', page === 'provider-account-security.html'],
+    ];
+    const sidebar = document.createElement('aside');
+    sidebar.className = 'admin-sidebar provider-sidebar';
+    sidebar.setAttribute('aria-label', 'Provider navigation');
+    sidebar.innerHTML = `<a class="admin-sidebar-brand" href="provider-dashboard.html"><span class="admin-sidebar-mark">A</span><span><strong>Assonora</strong><small>PROVIDER WORKSPACE</small></span></a><p class="admin-sidebar-label">MY WORK</p><nav>${items.map(([href, label, icon, active]) => `<a href="${href}" class="${active ? 'is-current' : ''}" ${active ? 'aria-current="page"' : ''}><span class="admin-sidebar-icon" aria-hidden="true">${icon}</span>${label}</a>`).join('')}</nav><div class="admin-sidebar-foot"><span>Provider account</span></div>`;
+    const content = document.createElement('div');
+    content.className = 'admin-workspace-main';
+    while (shell.firstChild) content.append(shell.firstChild);
+    const layout = document.createElement('div');
+    layout.className = 'admin-workspace-layout';
+    layout.append(sidebar, content);
+    shell.append(layout);
+    setUpSignOut();
+    showNotifications();
+  }
+
+  async function loadProviderDashboard() {
+    if (!await requireRole('provider')) return;
+    const data = (await request('dashboard')).data;
+    const account = (await request('auth/me')).data.user;
+    const heading = document.querySelector('.provider-dashboard-title');
+    if (heading) heading.textContent = `Welcome, ${account.full_name}`;
+    const dateHeading = document.querySelector('.provider-dashboard-date');
+    if (dateHeading) dateHeading.textContent = new Intl.DateTimeFormat(undefined, { dateStyle: 'full' }).format(new Date());
+    const publicLink = document.querySelector('.provider-public-link');
+    if (publicLink) publicLink.href = `provider-profile.html?id=${account.id}`;
+    const cards = document.querySelectorAll('.metric-card>strong');
+    [data.summary.profile_views_30_days, data.summary.service_requests, data.summary.completed_bookings, data.summary.average_rating].forEach((value, index) => { if (cards[index]) cards[index].textContent = value ?? 0; });
+    const list = document.querySelector('.dashboard-requests');
+    list.querySelectorAll('.request-row,.api-empty').forEach((node) => node.remove());
+    if (!data.recent_requests.length) list.insertAdjacentHTML('beforeend', '<p class="api-empty">No service requests yet.</p>');
+    data.recent_requests.forEach((booking) => {
+      const actions = booking.status === 'requested' ? `<button class="tiny-button accept" data-booking="${booking.id}" data-status="accepted">Accept</button><button class="tiny-button reject" data-booking="${booking.id}" data-status="declined">Decline</button>` : booking.status === 'accepted' ? `<button class="tiny-button accept" data-booking="${booking.id}" data-status="on_the_way">On my way</button>` : booking.status === 'on_the_way' ? `<button class="tiny-button accept" data-booking="${booking.id}" data-status="in_progress">Start work</button>` : booking.status === 'in_progress' ? `<button class="tiny-button accept" data-booking="${booking.id}" data-status="completed">Mark complete</button>` : `<span class="booking-state">${esc(booking.status.replaceAll('_', ' '))}</span>`;
+      list.insertAdjacentHTML('beforeend', `<article class="request-row"><span class="request-symbol">▣</span><div><strong>${esc(booking.service_name)} · ${esc(booking.customer_name)}</strong><small>${esc(booking.preferred_at)} · ${esc(booking.service_address)}</small></div>${actions}</article>`);
+    });
+    list.onclick = async (event) => {
+      const button = event.target.closest('[data-booking]');
+      if (!button) return;
+      button.disabled = true;
+      try { await request(`bookings/${button.dataset.booking}`, { method: 'PATCH', body: { status: button.dataset.status } }); window.location.reload(); }
+      catch (error) { message(list, error.message, 'error'); button.disabled = false; }
+    };
+    await showNotifications();
+  }
+
+  async function renderProviderRates() {
+    const host = document.querySelector('.provider-services-host');
+    if (!host) return;
+    const [servicesResult, categoriesResult] = await Promise.all([request('providers/me/services'), request('services', { auth: false })]);
+    const panel = document.createElement('section');
+    panel.className = 'showcase-panel rate-editor';
+    panel.id = 'provider-rates';
+    panel.innerHTML = '<div class="showcase-panel-heading"><div><p class="categories-eyebrow">Your public price list</p><h2>Services and rates</h2></div></div><div class="rate-rows"></div><button class="showcase-action rate-add" type="button">+ Add service</button><button class="showcase-submit rate-save" type="button">Save services and rates →</button>';
+    host.replaceChildren(panel);
+    const rows = panel.querySelector('.rate-rows');
+    const existing = servicesResult.data;
+    function addRateRow(item = null) {
+      const row = document.createElement('div');
+      row.className = 'rate-edit-row';
+      row.innerHTML = `<select aria-label="Service">${categoriesResult.data.map((service) => `<option value="${service.id}" ${String(item?.service_id) === String(service.id) ? 'selected' : ''}>${esc(service.service_name)} · ${esc(service.category_name)}</option>`).join('')}</select><input aria-label="Rate in rupees" type="number" min="0" step="0.01" value="${item ? esc(item.rate) : ''}" placeholder="Rate"><select aria-label="Rate type"><option value="fixed">Fixed</option><option value="starting_from">Starting from</option><option value="inspection_required">After inspection</option></select><button class="tiny-button reject" type="button">Remove</button>`;
+      if (item) row.querySelectorAll('select')[1].value = item.rate_type;
+      row.querySelector('button').addEventListener('click', () => row.remove());
+      rows.append(row);
+    }
+    existing.forEach(addRateRow);
+    panel.querySelector('.rate-add').addEventListener('click', () => addRateRow());
+    panel.querySelector('.rate-save').addEventListener('click', async (event) => {
+      const items = [...rows.querySelectorAll('.rate-edit-row')].map((row) => ({ service_id: Number(row.querySelector('select').value), rate: Number(row.querySelector('input').value), rate_type: row.querySelectorAll('select')[1].value }));
+      try { await request('providers/me/services', { method: 'PUT', body: { services: items } }); message(panel, 'Your services and rates were saved.'); }
+      catch (error) { message(panel, error.message, 'error'); }
+    });
+  }
+
+  async function loadProviderServices() {
+    if (!await requireRole('provider')) return;
+    await renderProviderRates();
+    await showNotifications();
+  }
+
+  async function loadAdminDashboard() {
+    if (!await requireRole('admin')) return;
+    const data = (await request('dashboard')).data;
+    const values = [data.summary.users, data.summary.providers, data.summary.bookings, data.summary.average_rating];
+    document.querySelectorAll('.metric-card>strong').forEach((node, index) => { node.textContent = values[index] ?? 0; });
+    const growthChart = document.querySelector('.growth-chart');
+    if (growthChart) {
+      const growth = data.growth || [];
+      growthChart.setAttribute('aria-label', 'User registrations by month');
+      growthChart.innerHTML = growth.length
+        ? `<div class="chart-y"><span>${Math.max(...growth.map((item) => Number(item.users)), 0)}</span><span>0</span></div><div class="chart-area"><div class="chart-points">${growth.map((item) => `<span title="${esc(item.users)} users">${esc(item.month)}<small>${esc(item.users)}</small></span>`).join('')}</div></div>`
+        : '<p class="api-empty">No registration history yet.</p>';
+    }
+    await showNotifications();
+  }
+
+  async function loadAdminApprovals() {
+    if (!await requireRole('admin')) return;
+    const data = (await request('dashboard')).data;
+    const pendingList = document.querySelector('.admin-provider-list');
+    const count = document.querySelector('.admin-approval-count');
+    if (!pendingList) return;
+    if (count) count.textContent = `${data.pending_providers.length} awaiting review`;
+    pendingList.innerHTML = data.pending_providers.length ? data.pending_providers.map((provider) => `<article class="admin-provider-row"><div><strong>${esc(provider.full_name)}</strong><small>${esc(provider.business_name || 'Independent provider')} · ${esc(provider.service_area)} · ${esc(provider.email)}</small></div><button class="tiny-button accept" data-approve="${provider.id}">Approve</button><button class="tiny-button reject" data-reject="${provider.id}">Decline</button></article>`).join('') : '<p class="api-empty">No provider applications are waiting for review.</p>';
+    pendingList.onclick = async (event) => {
+      const target = event.target.closest('[data-approve],[data-reject]');
+      if (!target) return;
+      const id = target.dataset.approve || target.dataset.reject;
+      const provider = data.pending_providers.find((item) => String(item.id) === id);
+      try {
+        await request(`providers/${id}`, { method: 'PATCH', body: { full_name: provider?.full_name || '', phone: provider?.phone || '', verification_status: target.dataset.approve ? 'verified' : 'rejected', availability_status: provider?.availability_status || 'available', service_area: provider?.service_area || '' } });
+        await loadAdminApprovals();
+      } catch (error) { message(document.querySelector('.admin-approval-panel'), error.message, 'error'); }
+    };
+    await showNotifications();
+  }
+
+  async function loadAdminActivity() {
+    if (!await requireRole('admin')) return;
+    const data = (await request('dashboard')).data;
+    const activity = document.querySelector('.activity-panel');
+    if (!activity) return;
+    activity.querySelectorAll('.activity-row,.api-empty').forEach((node) => node.remove());
+    if (data.recent_activity.length) {
+      data.recent_activity.forEach((item) => activity.insertAdjacentHTML('beforeend', `<article class="activity-row"><span class="activity-icon activity-green">•</span><div><strong>${esc(item.title)}</strong><small>${esc(item.detail)} · ${esc(item.created_at)}</small></div></article>`));
+    } else {
+      activity.insertAdjacentHTML('beforeend', '<p class="api-empty">No recent activity yet.</p>');
+    }
+    await showNotifications();
+  }
+
+  async function loadReportForm() {
+    const form = document.querySelector('.issue-form-panel form');
+    if (!form) return;
+    if (!token()) {
+      window.location.href = `login.html?next=${encodeURIComponent(window.location.pathname + window.location.search)}`;
+      return;
+    }
+    const titleLabel = document.createElement('label');
+    titleLabel.className = 'showcase-label';
+    titleLabel.innerHTML = 'Short title <span>*</span><input name="title" required maxlength="140" placeholder="For example: Streetlight out on Main Road">';
+    form.insertBefore(titleLabel, form.querySelector('.showcase-label'));
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const button = form.querySelector('button[type="submit"]');
+      setBusy(button, true, 'Sending report…');
+      try {
+        const file = form.querySelector('input[type="file"]')?.files?.[0];
+        const photo = file ? await upload(file, 'community_report') : null;
+        const type = form.querySelector('input[name="type"]:checked')?.value || 'other';
+        const categoryMap = { water: 'water_supply' };
+        const result = await request('reports', { method: 'POST', body: { category: categoryMap[type] || type, title: titleLabel.querySelector('input').value, description: form.querySelector('textarea').value, location: form.querySelector('input[type="text"]').value, photo_upload_id: photo?.id } });
+        window.location.href = `track-complaint.html?id=${result.data.id}`;
+      } catch (error) { message(form, error.message, 'error'); setBusy(button, false); }
+    });
+  }
+
+  async function loadComplaint() {
+    const card = document.querySelector('.tracking-card');
+    if (!card) return;
+    if (!token()) {
+      window.location.href = `login.html?next=${encodeURIComponent(window.location.pathname + window.location.search)}`;
+      return;
+    }
+    const id = new URLSearchParams(window.location.search).get('id');
+    let report;
+    if (id) report = (await request(`reports/${encodeURIComponent(id)}`)).data;
+    else {
+      const reports = (await request('reports')).data;
+      report = reports[0];
+    }
+    if (!report) { card.innerHTML = '<p class="api-empty">You have not submitted a community report yet.</p><a class="showcase-action showcase-primary" href="report-problem.html">Report a problem</a>'; return; }
+    card.querySelector('.tracking-code').textContent = `REPORT · ${report.report_code}`;
+    card.querySelector('.tracking-card-head h2').textContent = report.title;
+    card.querySelector('.tracking-card-head p').textContent = `⌖ ${report.location}`;
+    card.querySelector('.tracking-status').textContent = report.status.replaceAll('_', ' ');
+    if (report.photo_path) card.querySelector('.tracking-photo').style.backgroundImage = `linear-gradient(180deg,transparent,rgba(20,45,28,.45)),url("${new URL(report.photo_path, window.location.href).href}")`;
+    const states = [{ key: 'submitted', label: 'Report submitted', message: 'Your report was received by the community team.' }, { key: 'in_progress', label: 'Work is in progress', message: report.admin_update || 'The issue has been shared with the local team.' }, { key: 'resolved', label: 'Issue resolved', message: report.admin_update || 'The community team marked this issue as resolved.' }];
+    const stateOrder = { submitted: 0, in_progress: 1, resolved: 2, closed: 2 };
+    const current = stateOrder[report.status] ?? 0;
+    card.querySelector('.tracking-timeline').innerHTML = states.map((state, index) => `<article class="timeline-item ${index <= current ? 'is-done' : ''}"><span class="timeline-mark">${index < current ? '✓' : index + 1}</span><div><strong>${state.label}</strong><p>${esc(state.message)}</p><small>${index === 0 ? esc(report.created_at) : index === current ? esc(report.updated_at) : 'Waiting for update'}</small></div></article>`).join('');
+  }
+
+  async function showNotifications() {
+    const header = document.querySelector('.categories-header');
+    if (!header || !token() || header.querySelector('.notification-summary')) return;
+    try {
+      const data = (await request('notifications')).data;
+      const unread = data.filter((item) => !item.read_at);
+      const panel = document.createElement('details');
+      panel.className = 'notification-summary';
+      panel.innerHTML = `<summary aria-label="Notifications" title="Notifications"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg>${unread.length ? `<b>${unread.length}</b>` : ''}</summary><div class="notification-popover"><strong>Recent updates</strong>${data.length ? data.slice(0, 5).map((item) => `<article><b>${esc(item.title)}</b><span>${esc(item.message)}</span></article>`).join('') : '<p>No notifications yet.</p>'}<button type="button">Mark all read</button></div>`;
+      panel.querySelector('button')?.addEventListener('click', async () => { await request('notifications/read-all', { method: 'PATCH' }); panel.remove(); showNotifications(); });
+      const actions = header.querySelector('.categories-header-actions') || header;
+      const signOutButton = actions.querySelector('.signout-button');
+      if (signOutButton) actions.insertBefore(panel, signOutButton);
+      else actions.append(panel);
+    } catch { /* A notification panel is optional when the session is unavailable. */ }
+  }
+
+  async function loadLogin() {
+    const form = document.querySelector('#login-form');
+    if (!form) return;
+    if (new URLSearchParams(window.location.search).get('registered') === '1') message(form, 'Your account is ready. Sign in to continue.');
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const button = form.querySelector('button[type="submit"]');
+      setBusy(button, true, 'Signing in…');
+      try {
+        const result = await request('auth/login', { method: 'POST', auth: false, body: { email: form.email.value, password: form.password.value } });
+        sessionStorage.setItem(tokenKey, result.data.token);
+        const role = result.data.user.role;
+        const fallback = role === 'admin' ? 'admin-dashboard.html' : role === 'provider' ? 'provider-dashboard.html' : 'customer-dashboard.html';
+        const next = new URLSearchParams(window.location.search).get('next');
+        window.location.href = next && !next.startsWith('http') ? next : fallback;
+      } catch (error) { message(form, error.message, 'error'); setBusy(button, false); }
+    });
+  }
+
+  async function loadRegistration() {
+    const form = document.querySelector('#register-form');
+    if (!form) return;
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const button = form.querySelector('button[type="submit"]');
+      setBusy(button, true, 'Creating account…');
+      try {
+        await request('auth/register', { method: 'POST', auth: false, body: { full_name: form.full_name.value, email: form.email.value, phone: form.phone.value, password: form.password.value } });
+        window.location.href = 'login.html?registered=1';
+      } catch (error) { message(form, error.message, 'error'); setBusy(button, false); }
+    });
+  }
+
+  async function loadProviderCreate() {
+    const form = document.querySelector('#provider-create-form');
+    if (!form || !await requireRole('admin')) return;
+    const serviceRows = form.querySelector('.provider-service-rows');
+    const [categoryResult, serviceResult] = await Promise.all([
+      request('categories', { auth: false }),
+      request('services', { auth: false }),
+    ]);
+    const categories = categoryResult.data;
+    const catalog = serviceResult.data;
+    const categorySelect = form.elements.provider_category_id;
+    categorySelect.innerHTML = `<option value="">Choose a category</option>${categories.map((category) => `<option value="${category.id}">${esc(category.name)}</option>`).join('')}`;
+    serviceRows.replaceChildren();
+
+    function addServiceRow() {
+      const matchingServices = catalog.filter((service) => String(service.category_id) === categorySelect.value);
+      const row = document.createElement('div');
+      row.className = 'provider-service-row';
+      row.innerHTML = `<label class="showcase-label">Service <span>*</span><select name="service_id" required ${matchingServices.length ? '' : 'disabled'}><option value="">${matchingServices.length ? 'Choose a service' : 'No services in this category'}</option>${matchingServices.map((service) => `<option value="${service.id}">${esc(service.name)}</option>`).join('')}</select></label><label class="showcase-label">Rate (₹) <span class="service-rate-required">*</span><input name="rate" type="number" min="0" max="99999999" step="0.01" required placeholder="Enter rate"></label><label class="showcase-label">Rate type<select name="rate_type"><option value="fixed">Fixed rate</option><option value="starting_from">Starting from</option><option value="inspection_required">After inspection</option></select></label><label class="showcase-label">Notes<input name="notes" maxlength="255" placeholder="Optional details"></label><button class="tiny-button reject provider-service-remove" type="button">Remove</button>`;
+      row.querySelector('[name="rate_type"]').addEventListener('change', (event) => {
+        const isInspection = event.target.value === 'inspection_required';
+        const rate = row.querySelector('[name="rate"]');
+        rate.required = !isInspection;
+        rate.disabled = isInspection;
+        rate.value = isInspection ? '' : rate.value;
+        row.querySelector('.service-rate-required').hidden = isInspection;
+      });
+      row.querySelector('.provider-service-remove').addEventListener('click', () => row.remove());
+      serviceRows.append(row);
+    }
+
+    const addServiceButton = form.querySelector('[data-add-provider-service]');
+    addServiceButton.disabled = !categories.length || !catalog.length;
+    if (!categories.length || !catalog.length) {
+      serviceRows.innerHTML = '<p class="api-empty">No active services are available. Add services in the admin service list first.</p>';
+    } else {
+      addServiceButton.addEventListener('click', addServiceRow);
+      categorySelect.addEventListener('change', () => {
+        serviceRows.replaceChildren();
+        if (categorySelect.value) {
+          addServiceButton.disabled = false;
+          addServiceRow();
+        } else {
+          addServiceButton.disabled = true;
+          serviceRows.innerHTML = '<p class="api-empty">Choose a provider category first.</p>';
+        }
+      });
+    }
+
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const button = form.querySelector('button[type="submit"]');
+      const providerCategoryId = Number(categorySelect.value);
+      const selectedRows = [...form.querySelectorAll('.provider-service-row')];
+      if (!providerCategoryId || !selectedRows.length) {
+        message(form, 'Choose a provider category and add at least one service.', 'error');
+        return;
+      }
+      const seenServices = new Set();
+      const services = [];
+      for (const row of selectedRows) {
+        const serviceId = row.querySelector('[name="service_id"]').value;
+        if (!serviceId || seenServices.has(serviceId)) {
+          message(form, 'Choose a different service in each row.', 'error');
+          return;
+        }
+        seenServices.add(serviceId);
+        const rateType = row.querySelector('[name="rate_type"]').value;
+        services.push({
+          service_id: Number(serviceId),
+          rate: rateType === 'inspection_required' ? 0 : Number(row.querySelector('[name="rate"]').value),
+          rate_type: rateType,
+          notes: row.querySelector('[name="notes"]').value.trim(),
+        });
+      }
+      setBusy(button, true, 'Registering provider…');
+      try {
+        const photoFile = form.elements.photo.files[0];
+        const photo = photoFile ? await upload(photoFile, 'provider_profile') : null;
+        const result = await request('providers', { method: 'POST', body: {
+          full_name: form.elements.full_name.value,
+          business_name: form.elements.business_name.value,
+          email: form.elements.email.value,
+          phone: form.elements.phone.value,
+          service_area: form.elements.service_area.value,
+          address: form.elements.address.value,
+          experience_years: Number(form.elements.experience_years.value || 0),
+          bio: form.elements.bio.value,
+          password: form.elements.password.value,
+          profile_image_upload_id: photo?.id,
+          provider_category_id: providerCategoryId,
+          services,
+        } });
+        form.reset();
+        serviceRows.replaceChildren();
+        if (catalog.length) addServiceRow();
+        message(form, `Provider registered successfully (account ${result.data.id}). Their profile is awaiting admin review.`);
+      } catch (error) {
+        message(form, error.message, 'error');
+      } finally {
+        setBusy(button, false);
+      }
+    });
+  }
+
+  async function loadCustomerDashboard() {
+    if (!await requireRole('customer')) return;
+    const data = (await request('dashboard')).data;
+    const cards = document.querySelectorAll('.metric-card>strong');
+    [data.summary.total_bookings, data.summary.active_bookings, data.summary.completed_bookings].forEach((value, index) => { if (cards[index]) cards[index].textContent = value ?? 0; });
+    const list = document.querySelector('.customer-bookings');
+    if (!list) return;
+    list.innerHTML = data.recent_bookings.length ? data.recent_bookings.map((booking) => `<article class="admin-provider-row"><div><strong>${esc(booking.service_name)} · ${esc(booking.provider_name)}</strong><small>${esc(booking.booking_code)} · ${esc(booking.preferred_at)} · ${esc(booking.status.replaceAll('_', ' '))}</small></div>${booking.status === 'completed' ? `<button class="tiny-button accept" data-review="${booking.id}">Leave a review</button>` : ''}</article>`).join('') : '<p class="api-empty">No bookings yet. Browse services to get started.</p>';
+    list.onclick = async (event) => {
+      const button = event.target.closest('[data-review]');
+      if (!button) return;
+      const row = button.closest('.admin-provider-row');
+      if (row.querySelector('form')) return;
+      row.insertAdjacentHTML('beforeend', `<form class="inline-review-form"><label>Rating <select name="rating"><option value="5">5 stars</option><option value="4">4 stars</option><option value="3">3 stars</option><option value="2">2 stars</option><option value="1">1 star</option></select></label><input name="review_text" maxlength="1000" placeholder="Share a short review"><button class="tiny-button accept">Submit</button></form>`);
+      row.querySelector('.inline-review-form').addEventListener('submit', async (submitEvent) => {
+        submitEvent.preventDefault();
+        const form = submitEvent.currentTarget;
+        try { await request('reviews', { method: 'POST', body: { booking_id: Number(button.dataset.review), rating: Number(form.rating.value), review_text: form.review_text.value } }); form.replaceWith(document.createTextNode('Thank you for your review.')); }
+        catch (error) { message(row, error.message, 'error'); }
+      });
+    };
+    await showNotifications();
+  }
+
+  function setUpSignOut() {
+    document.querySelectorAll('.signout-button').forEach((button) => button.addEventListener('click', async () => {
+      try { if (token()) await request('auth/logout', { method: 'POST' }); } catch { /* Clear the local session even if the API is unreachable. */ }
+      sessionStorage.removeItem(tokenKey);
+      window.location.href = 'homepage.html';
+    }));
+  }
+
+  async function loadProviderProfileEditor() {
+    const form = document.querySelector('#provider-profile-form');
+    if (!form || !await requireRole('provider')) return;
+    const data = (await request('providers/me')).data;
+    for (const field of ['full_name', 'phone', 'business_name', 'bio', 'service_area', 'address']) if (form.elements[field]) form.elements[field].value = data[field] || '';
+    if (form.elements.availability_status) form.elements.availability_status.value = data.availability_status;
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const button = form.querySelector('button[type="submit"]');
+      setBusy(button, true, 'Saving profile…');
+      try {
+        const photo = form.photo.files[0] ? await upload(form.photo.files[0], 'provider_profile') : null;
+        await request('providers/me', { method: 'PATCH', body: { full_name: form.full_name.value, phone: form.phone.value, business_name: form.business_name.value, bio: form.bio.value, service_area: form.service_area.value, address: form.address.value, availability_status: form.availability_status.value, profile_image_upload_id: photo?.id } });
+        message(form, 'Your provider profile was saved.');
+      } catch (error) { message(form, error.message, 'error'); }
+      finally { setBusy(button, false); }
+    });
+  }
+
+  function setupPasswordChangeForm() {
+    const passwordForm = document.querySelector('#password-change-form');
+    passwordForm?.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const button = passwordForm.querySelector('button[type="submit"]');
+      if (passwordForm.new_password.value.length < 12) {
+        message(passwordForm, 'Choose a password with at least 12 characters.', 'error');
+        return;
+      }
+      setBusy(button, true, 'Updating password…');
+      try {
+        await request('auth/change-password', { method: 'POST', body: { current_password: passwordForm.current_password.value, new_password: passwordForm.new_password.value } });
+        passwordForm.reset();
+        message(passwordForm, 'Your password was changed. Other signed-in sessions have been ended.');
+      } catch (error) { message(passwordForm, error.message, 'error'); }
+      finally { setBusy(button, false); }
+    });
+  }
+
+  async function loadProviderAccountSecurity() {
+    if (!await requireRole('provider')) return;
+    setupPasswordChangeForm();
+    await showNotifications();
+  }
+
+  async function loadAdminProviders() {
+    if (!await requireRole('admin')) return;
+    const result = await request('providers', { query: { status: 'all', sort: 'name' } });
+    const list = document.querySelector('.admin-providers-list');
+    const count = document.querySelector('.admin-providers-panel .admin-record-count');
+    const search = document.querySelector('.admin-provider-search input');
+    if (!list) return;
+    if (count) count.textContent = `${result.data.length} provider${result.data.length === 1 ? '' : 's'}`;
+    const renderProviders = (query = '') => {
+      const term = query.trim().toLowerCase();
+      const providers = result.data.filter((provider) => [provider.full_name, provider.business_name, provider.categories, provider.service_area, provider.verification_status].some((value) => String(value || '').toLowerCase().includes(term)));
+      list.innerHTML = providers.length ? providers.map((provider) => `<tr><td><strong>${esc(provider.full_name)}</strong><small>${esc(provider.phone || 'No phone listed')}</small></td><td>${esc(provider.business_name || '—')}</td><td>${esc(provider.categories || 'No services added')}</td><td>${esc(provider.service_area || '—')}</td><td>${esc(provider.experience_years)} years</td><td>★ ${esc(provider.rating)} <small>(${esc(provider.review_count)})</small></td><td><span class="admin-status-pill status-${esc(provider.verification_status)}">${esc(provider.verification_status)}</span></td></tr>`).join('') : '<tr><td colspan="7">No providers match this search.</td></tr>';
+    };
+    renderProviders();
+    search?.addEventListener('input', () => renderProviders(search.value));
+  }
+
+  async function loadAdminBookings() {
+    if (!await requireRole('admin')) return;
+    const result = await request('bookings');
+    const list = document.querySelector('.admin-bookings-list');
+    const count = document.querySelector('.admin-bookings-panel .admin-record-count');
+    if (!list) return;
+    if (count) count.textContent = `${result.data.length} booking${result.data.length === 1 ? '' : 's'}`;
+    const statuses = ['requested', 'accepted', 'declined', 'on_the_way', 'in_progress', 'completed', 'cancelled'];
+    list.innerHTML = result.data.length ? result.data.map((booking) => `<tr data-admin-booking="${booking.id}"><td><strong>${esc(booking.booking_code)}</strong><small>${esc(booking.created_at)}</small></td><td>${esc(booking.customer_name)}</td><td>${esc(booking.provider_name)}</td><td>${esc(booking.service_name)}</td><td>${esc(booking.preferred_at)}</td><td>${booking.agreed_rate === null ? 'Price pending' : esc(formatRate(booking.agreed_rate, 'fixed'))}</td><td><span class="admin-status-pill status-${esc(booking.status)}">${esc(booking.status.replaceAll('_', ' '))}</span></td><td><div class="admin-booking-update"><select aria-label="Update booking status">${statuses.map((status) => `<option value="${status}" ${status === booking.status ? 'selected' : ''}>${status.replaceAll('_', ' ')}</option>`).join('')}</select><button class="tiny-button accept" type="button" data-save-booking="${booking.id}">Save</button></div></td></tr>`).join('') : '<tr><td colspan="8">No bookings have been submitted yet.</td></tr>';
+    list.onclick = async (event) => {
+      const button = event.target.closest('[data-save-booking]');
+      if (!button) return;
+      const row = button.closest('[data-admin-booking]');
+      button.disabled = true;
+      try {
+        await request(`bookings/${button.dataset.saveBooking}`, { method: 'PATCH', body: { status: row.querySelector('select').value } });
+        await loadAdminBookings();
+      } catch (error) {
+        message(document.querySelector('.admin-bookings-panel'), error.message, 'error');
+        button.disabled = false;
+      }
+    };
+  }
+
+  async function loadAdminCatalog() {
+    if (!await requireRole('admin')) return;
+    const [categoryResult, serviceResult] = await Promise.all([request('categories', { query: { include_inactive: 1 } }), request('services', { query: { include_inactive: 1 } })]);
+    const categories = categoryResult.data;
+    const services = serviceResult.data;
+    const categoryList = document.querySelector('.category-admin-list');
+    const serviceList = document.querySelector('.service-admin-list');
+    const categorySelect = document.querySelector('#service-create-form select[name="category_id"]');
+    categorySelect.innerHTML = categories.map((category) => `<option value="${category.id}">${esc(category.name)}</option>`).join('');
+    categoryList.innerHTML = categories.map((category) => `<article class="catalog-admin-row"><span>${esc(category.icon || '✦')}</span><div><strong>${esc(category.name)}</strong><small>${esc(category.description || '')}</small></div></article>`).join('');
+    serviceList.innerHTML = services.length ? services.map((service) => `<article class="catalog-admin-row"><span>•</span><div><strong>${esc(service.name)}</strong><small>${esc(service.category_name)}</small></div></article>`).join('') : '<p class="api-empty">No individual services have been added yet.</p>';
+    const categoryForm = document.querySelector('#category-create-form');
+    categoryForm.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const button = categoryForm.querySelector('button[type="submit"]');
+      setBusy(button, true, 'Adding…');
+      try { await request('categories', { method: 'POST', body: { name: categoryForm.name.value, description: categoryForm.description.value, icon: categoryForm.icon.value } }); window.location.reload(); }
+      catch (error) { message(categoryForm, error.message, 'error'); }
+      finally { setBusy(button, false); }
+    });
+    const serviceForm = document.querySelector('#service-create-form');
+    serviceForm.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const button = serviceForm.querySelector('button[type="submit"]');
+      setBusy(button, true, 'Adding…');
+      try { await request('services', { method: 'POST', body: { category_id: Number(serviceForm.category_id.value), name: serviceForm.name.value, description: serviceForm.description.value } }); window.location.reload(); }
+      catch (error) { message(serviceForm, error.message, 'error'); }
+      finally { setBusy(button, false); }
+    });
+  }
+
+  async function loadAdminReports() {
+    if (!await requireRole('admin')) return;
+    const list = document.querySelector('.admin-reports-list');
+    if (!list) return;
+    const reports = (await request('reports')).data;
+    list.innerHTML = reports.length ? reports.map((report) => `<article class="report-admin-row" data-report="${report.id}"><div class="report-admin-summary"><div><span class="tracking-code">${esc(report.report_code)} · ${esc(report.category.replaceAll('_', ' '))}</span><h3>${esc(report.title)}</h3><p>${esc(report.description)}</p><small>${esc(report.location)} · Reported by ${esc(report.reporter_name)} · ${esc(report.created_at)}</small>${report.photo_path ? `<a href="${esc(new URL(report.photo_path, window.location.href).href)}" target="_blank" rel="noopener">View attachment</a>` : ''}</div><span class="tracking-status">${esc(report.status.replaceAll('_', ' '))}</span></div><label class="showcase-label">Progress update<textarea name="admin_update" rows="2" maxlength="500">${esc(report.admin_update || '')}</textarea></label><div class="report-admin-actions"><select name="status"><option value="submitted" ${report.status === 'submitted' ? 'selected' : ''}>Submitted</option><option value="in_progress" ${report.status === 'in_progress' ? 'selected' : ''}>In progress</option><option value="resolved" ${report.status === 'resolved' ? 'selected' : ''}>Resolved</option><option value="closed" ${report.status === 'closed' ? 'selected' : ''}>Closed</option></select><button class="tiny-button accept" type="button" data-save-report="${report.id}">Save update</button></div></article>`).join('') : '<p class="api-empty">No community reports have been submitted.</p>';
+    list.onclick = async (event) => {
+      const button = event.target.closest('[data-save-report]');
+      if (!button) return;
+      const row = button.closest('.report-admin-row');
+      button.disabled = true;
+      try {
+        await request(`reports/${button.dataset.saveReport}`, { method: 'PATCH', body: { status: row.querySelector('[name="status"]').value, admin_update: row.querySelector('[name="admin_update"]').value } });
+        message(row, 'Report update saved and the reporter was notified.');
+      } catch (error) { message(row, error.message, 'error'); }
+      finally { button.disabled = false; }
+    };
+  }
+
+  const page = window.location.pathname.split('/').pop();
+  setUpSignOut();
+  const actions = {
+    'homepage.html': loadHome,
+    'categories.html': loadCategories,
+    'providers.html': loadProviders,
+    'provider-profile.html': loadProfile,
+    'book-service.html': loadBooking,
+    'provider-dashboard.html': loadProviderDashboard,
+    'provider-services.html': loadProviderServices,
+    'admin-dashboard.html': loadAdminDashboard,
+    'admin-approvals.html': loadAdminApprovals,
+    'admin-activity.html': loadAdminActivity,
+    'admin-bookings.html': loadAdminBookings,
+    'admin-providers.html': loadAdminProviders,
+    'report-problem.html': loadReportForm,
+    'track-complaint.html': loadComplaint,
+    'login.html': loadLogin,
+    'register.html': loadRegistration,
+    'provider-create.html': loadProviderCreate,
+    'customer-dashboard.html': loadCustomerDashboard,
+    'provider-settings.html': loadProviderProfileEditor,
+    'provider-account-security.html': loadProviderAccountSecurity,
+    'admin-catalog.html': loadAdminCatalog,
+    'admin-reports.html': loadAdminReports,
+    'mobile-view.html': loadMobileView,
+  };
+  actions[page]?.().catch((error) => {
+    const target = document.querySelector('main') || document.body;
+    message(target, error.message, 'error');
+  });
+})();
