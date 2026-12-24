@@ -1,4 +1,4 @@
-﻿(() => {
+(() => {
   'use strict';
 
   const apiFile = new URL('../api/index.php', window.location.href);
@@ -26,6 +26,7 @@
     const error = response.headers.get('content-type')?.includes('application/json') ? await response.json() : { message: 'The request could not be completed.' };
     if (response.status === 401 && token()) {
       sessionStorage.removeItem(tokenKey);
+      sessionStorage.removeItem('assonora_customer_name');
       if (!window.location.pathname.endsWith('/login.html')) window.location.href = `login.html?next=${encodeURIComponent(window.location.pathname + window.location.search)}`;
     }
     throw new Error(error.message || 'The request could not be completed.');
@@ -276,7 +277,7 @@
   }
   async function loadBooking() {
     const form = document.querySelector('.booking-form');
-    if (!form) return;
+    if (!form || !await requireRole('customer')) return;
     const query = new URLSearchParams(window.location.search);
     const providerId = query.get('provider_id');
     const submitButton = form.querySelector('button[type="submit"]');
@@ -285,6 +286,7 @@
       if (submitButton) submitButton.disabled = true;
       return;
     }
+
     let profile;
     try {
       profile = (await request(`providers/${encodeURIComponent(providerId)}`, { auth: false })).data;
@@ -295,36 +297,29 @@
       if (submitButton) submitButton.disabled = true;
       return;
     }
+
     const serviceSelect = document.createElement('select');
     serviceSelect.name = 'provider_service_id';
     serviceSelect.required = true;
+    serviceSelect.setAttribute('aria-label', 'Service');
+    serviceSelect.innerHTML = '<option value="">Choose a service</option>' + (profile.services || []).map((service) => `<option value="${service.id}">${esc(service.service_name)} — ${esc(formatRate(service.rate, service.rate_type))}</option>`).join('');
+    const servicePlaceholder = form.querySelector('.booking-service-placeholder');
+    if (servicePlaceholder) servicePlaceholder.replaceWith(serviceSelect);
     if (!profile.services?.length) {
       message(form, 'This provider has not added any bookable services yet.', 'error');
       if (submitButton) submitButton.disabled = true;
     }
-    serviceSelect.innerHTML = '<option value="">Choose a service</option>' + (profile.services || []).map((service) => `<option value="${service.id}">${esc(service.service_name)} — ${esc(formatRate(service.rate, service.rate_type))}</option>`).join('');
-    const serviceLabel = document.createElement('label');
-    serviceLabel.className = 'showcase-label';
-    serviceLabel.innerHTML = 'Service <span>*</span>';
-    serviceLabel.append(serviceSelect);
-    const description = form.querySelector('textarea')?.closest('.showcase-label');
-    if (description) description.before(serviceLabel);
-    const timeSelect = form.querySelector('select:not([name="provider_service_id"])');
-    if (timeSelect) timeSelect.name = 'preferred_time';
-    const descriptionInput = form.querySelector('textarea');
-    if (descriptionInput) descriptionInput.name = 'problem_description';
-    const dateInput = form.querySelector('input[type="date"]');
-    if (dateInput) dateInput.name = 'preferred_date';
-    const addressInput = form.querySelector('input[type="text"]');
-    if (addressInput) addressInput.name = 'service_address';
-    const photoInput = form.querySelector('input[type="file"]');
-    if (photoInput) photoInput.name = 'photo';
-    const localToday = new Date();
-    const dateString = `${localToday.getFullYear()}-${String(localToday.getMonth() + 1).padStart(2, '0')}-${String(localToday.getDate()).padStart(2, '0')}`;
+
+    const descriptionInput = form.querySelector('#problem-description');
+    const dateInput = form.querySelector('#preferred-date');
+    const timeInput = form.querySelector('#preferred-time');
+    const addressInput = form.querySelector('#service-address');
+    const localToday = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
     if (dateInput) {
-      dateInput.min = dateString;
-      if (!dateInput.value || dateInput.value < dateString) dateInput.value = dateString;
+      dateInput.min = localToday;
+      if (!dateInput.value || dateInput.value < localToday) dateInput.value = localToday;
     }
+
     form.querySelector('.booking-provider strong').textContent = profile.full_name;
     form.querySelector('.booking-provider small').textContent = `${profile.business_name || 'Local provider'} · ${profile.service_area}`;
     const providerCrumb = document.querySelector('.booking-provider-crumb');
@@ -334,35 +329,31 @@
     }
     form.querySelector('.booking-provider .showcase-verified').textContent = profile.verification_status === 'verified' ? '✓ Verified' : 'Provider';
     form.querySelector('.showcase-lead').textContent = `Send a service request to ${profile.full_name}. You can confirm the details together later.`;
-    if (profile.services?.length) {
-      message(form, `${profile.full_name}'s details and ${profile.services.length} available services are ready. Choose a service and complete the form to send your request.`);
-    }
+
     form.addEventListener('submit', async (event) => {
       event.preventDefault();
       if (!token()) {
         window.location.href = `login.html?reason=service-request&next=${encodeURIComponent(window.location.pathname + window.location.search)}`;
         return;
       }
+      if (!form.reportValidity()) return;
       const button = submitButton;
       setBusy(button, true, 'Sending request…');
       try {
-        const photoFile = form.querySelector('input[type="file"]')?.files?.[0];
-        const photo = photoFile ? await upload(photoFile, 'service_request') : null;
         const result = await request('bookings', { method: 'POST', body: {
-          provider_id: Number(providerId), provider_service_id: Number(serviceSelect.value),
-          problem_description: descriptionInput.value,
-          service_address: addressInput.value,
-          preferred_at: `${form.querySelector('input[type="date"]').value}T${timeSelect?.value.includes('Afternoon') ? '13:00' : timeSelect?.value.includes('Evening') ? '16:00' : '09:00'}`,
-          customer_photo_upload_id: photo?.id,
+          provider_id: Number(providerId),
+          provider_service_id: Number(serviceSelect.value),
+          problem_description: descriptionInput.value.trim(),
+          service_address: addressInput.value.trim(),
+          preferred_at: `${dateInput.value}T${timeInput.value}`,
         } });
-        form.innerHTML = `<div class="booking-success"><span>✓</span><p class="categories-eyebrow">Request sent</p><h1>Your request is on its way.</h1><p>Booking <strong>${esc(result.data.booking_code)}</strong> has been sent to ${esc(profile.full_name)}. You’ll see the provider’s response in your bookings and notifications.</p><a class="showcase-action showcase-primary" href="customer-dashboard.html">View my bookings →</a></div>`;
+        form.innerHTML = `<div class="booking-success"><span>✓</span><p class="categories-eyebrow">REQUEST SENT</p><h1>Your request is on its way.</h1><p>Booking <strong>${esc(result.data.booking_code)}</strong> has been sent to ${esc(profile.full_name)}. You’ll see the provider’s response in your bookings and notifications.</p><a class="showcase-action showcase-primary" href="customer-dashboard.html">View my bookings →</a></div>`;
       } catch (error) {
         message(form, error.message, 'error');
         setBusy(button, false);
       }
     });
   }
-
   async function requireRole(role) {
     if (!token()) {
       window.location.href = `login.html?next=${encodeURIComponent(window.location.pathname + window.location.search)}`;
@@ -654,6 +645,8 @@
       try {
         const result = await request('auth/login', { method: 'POST', auth: false, body: { email: form.email.value, password: form.password.value } });
         sessionStorage.setItem(tokenKey, result.data.token);
+        if (result.data.user.role === 'customer') sessionStorage.setItem('assonora_customer_name', result.data.user.full_name || 'Customer');
+        else sessionStorage.removeItem('assonora_customer_name');
         const role = result.data.user.role;
         const fallback = role === 'admin' ? 'admin-dashboard.html' : role === 'provider' ? 'provider-dashboard.html' : 'customer-dashboard.html';
         const next = new URLSearchParams(window.location.search).get('next');
@@ -805,14 +798,81 @@
     await showNotifications();
   }
 
-  function setUpSignOut() {
-    document.querySelectorAll('.signout-button').forEach((button) => button.addEventListener('click', async () => {
-      try { if (token()) await request('auth/logout', { method: 'POST' }); } catch { /* Clear the local session even if the API is unreachable. */ }
-      sessionStorage.removeItem(tokenKey);
-      window.location.href = 'homepage.html';
-    }));
+  async function loadCustomerActivity() {
+    if (!await requireRole('customer')) return;
+    const list = document.querySelector('.customer-activity-list');
+    if (!list) return;
+    try {
+      const notifications = (await request('notifications')).data;
+      list.innerHTML = notifications.length ? notifications.map((item) => {
+        const date = new Date(`${String(item.created_at).replace(' ', 'T')}Z`);
+        const dateLabel = Number.isNaN(date.getTime()) ? item.created_at : new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Kolkata' }).format(date);
+        return `<article class="activity-row customer-activity-row"><span class="activity-icon activity-green" aria-hidden="true">${item.read_at ? '•' : '●'}</span><div><strong>${esc(item.title)}</strong><small>${esc(item.message)}</small><time datetime="${Number.isNaN(date.getTime()) ? '' : date.toISOString()}">${esc(dateLabel)}</time></div>${item.read_at ? '' : '<span class="customer-activity-new">New</span>'}</article>`;
+      }).join('') : '<p class="api-empty">There is no recent activity yet. Your booking updates will appear here.</p>';
+    } catch (error) {
+      list.innerHTML = '';
+      message(list, error.message || 'We could not load your recent activity.', 'error');
+    }
   }
+  async function syncCustomerHeader() {
+    const customerPages = new Set(['homepage.html', 'categories.html', 'providers.html', 'provider-profile.html', 'services.html', 'book-service.html', 'customer-dashboard.html', 'customer-activity.html', 'login.html', 'register.html', 'report-problem.html', 'track-complaint.html', 'mobile-view.html']);
+    const currentPage = window.location.pathname.split('/').pop();
+    const header = document.querySelector('.categories-header');
+    if (!header || !customerPages.has(currentPage)) return;
+    const privateLinks = header.querySelectorAll('[data-customer-link="bookings"], [data-customer-link="activity"]');
+    privateLinks.forEach((link) => { link.hidden = true; });
+    if (!token()) return;
 
+    let customerName = sessionStorage.getItem('assonora_customer_name');
+    if (!customerName) {
+      try {
+        const account = (await request('auth/me')).data.user;
+        if (account.role !== 'customer') return;
+        customerName = account.full_name || 'Customer';
+        sessionStorage.setItem('assonora_customer_name', customerName);
+      } catch {
+        return;
+      }
+    }
+
+    const actions = header.querySelector('.categories-header-actions');
+    if (!actions) return;
+    privateLinks.forEach((link) => { link.hidden = false; });
+    actions.querySelector('.categories-login:not(.signout-button)')?.remove();
+    let name = actions.querySelector('.customer-header-name');
+    if (!name) {
+      name = document.createElement('span');
+      name.className = 'customer-header-name';
+      actions.append(name);
+    }
+    name.title = customerName;
+    name.textContent = customerName;
+    let signOut = actions.querySelector('.signout-button');
+    if (!signOut) {
+      signOut = document.createElement('button');
+      signOut.className = 'categories-login signout-button';
+      signOut.type = 'button';
+      signOut.textContent = 'Sign out';
+      actions.append(signOut);
+    }
+    actions.insertBefore(name, signOut);
+    setUpSignOut();
+  }  function setUpSignOut() {
+    document.querySelectorAll('.signout-button').forEach((button) => {
+      if (button.dataset.signoutBound === 'true') return;
+      button.dataset.signoutBound = 'true';
+      button.addEventListener('click', async () => {
+        try {
+          if (token()) await request('auth/logout', { method: 'POST' });
+        } catch {
+          // Clear the local session even if the API is unreachable.
+        }
+        sessionStorage.removeItem(tokenKey);
+        sessionStorage.removeItem('assonora_customer_name');
+        window.location.href = 'homepage.html';
+      });
+    });
+  }
   async function loadProviderProfileEditor() {
     const form = document.querySelector('#provider-profile-form');
     if (!form || !await requireRole('provider')) return;
@@ -950,6 +1010,7 @@
 
   const page = window.location.pathname.split('/').pop();
   setUpSignOut();
+  syncCustomerHeader();
   const actions = {
     'homepage.html': loadHome,
     'categories.html': loadCategories,
@@ -970,6 +1031,7 @@
     'register.html': loadRegistration,
     'provider-create.html': loadProviderCreate,
     'customer-dashboard.html': loadCustomerDashboard,
+    'customer-activity.html': loadCustomerActivity,
     'provider-settings.html': loadProviderProfileEditor,
     'provider-account-security.html': loadProviderAccountSecurity,
     'admin-catalog.html': loadAdminCatalog,

@@ -1,5 +1,89 @@
-﻿<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#f5f8f6"><title>Request a Service | Assonora Local Services</title><link rel="stylesheet" href="../styles.css?v=20261224-3"></head><body class="showcase-page"><main class="showcase-shell">
-<header class="categories-header"><a class="categories-brand" href="homepage.html"><span class="categories-brand-mark">A</span><span><strong>Assonora</strong><small>LOCAL SERVICES</small></span></a><nav class="categories-nav"><a href="homepage.html">Home</a><a href="categories.html">Categories</a><a class="is-current" href="providers.html">Services</a><a href="login.html">Provider sign in</a></nav><div class="categories-header-actions"><span class="categories-location"><span>⌖</span> Assonora, Goa</span><a class="categories-login" href="login.html">Log in</a></div></header>
-<nav class="showcase-breadcrumb"><a href="homepage.html">Home</a><span>›</span><a href="providers.html">Providers</a><span>›</span><a class="booking-provider-crumb" href="providers.html">Provider profile</a><span>›</span><span>Request service</span></nav>
-<section class="booking-layout"><form class="showcase-panel booking-form" method="post"><p class="categories-eyebrow">A few details to get started</p><h1>Request a service</h1><p class="showcase-lead">Share what you need and choose a suitable time.</p><div class="booking-provider"><span class="showcase-person-avatar avatar-one">…</span><div><strong>Loading provider…</strong><small>Loading provider details…</small></div><span class="showcase-verified">Provider</span></div><label class="showcase-label">What do you need help with? <span>*</span><textarea required rows="3" placeholder="Describe the service you need."></textarea></label><div class="showcase-form-grid"><label class="showcase-label">Preferred date <span>*</span><input type="date" required></label><label class="showcase-label">Preferred time <span>*</span><select required><option value="">Choose a time</option><option>Morning (9 AM–12 PM)</option><option>Afternoon (12–4 PM)</option><option>Evening (4–6 PM)</option></select></label></div><label class="showcase-label">Service address <span>*</span><input required type="text" placeholder="Enter the service address"></label><label class="showcase-label">Upload a photo <small>(optional)</small><input type="file" accept="image/*"></label><button class="showcase-submit" type="submit">Send service request <span>→</span></button><p class="booking-privacy">Your contact details are only shared with the provider for this request.</p></form><aside class="showcase-panel booking-summary"><p class="categories-eyebrow">Your request</p><h2>What happens next?</h2><ol class="booking-steps"><li><span>1</span><div><strong>Send your request</strong><small>Share the issue and a suitable time.</small></div></li><li><span>2</span><div><strong>Provider responds</strong><small>The provider will confirm availability.</small></div></li><li><span>3</span><div><strong>Agree on the details</strong><small>Discuss the work and final price directly.</small></div></li></ol><div class="booking-safe">✓ <span><strong>Local and trusted</strong><small>Connect with professionals in your area.</small></span></div></aside></section>
-<footer class="categories-footer"><a class="categories-footer-brand" href="homepage.html">Assonora <span>Local Services</span></a><span>Proudly serving Assonora, Goa</span><a href="provider-profile.html">Back to provider →</a></footer></main><script src="app.js?v=20261224-6" defer></script></body></html>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#f5f8f6">
+  <title>Request a Service | Assonora Local Services</title>
+  <link rel="stylesheet" href="../styles.css?v=20261224-15">
+</head>
+<body class="showcase-page">
+  <main class="showcase-shell">
+    <header class="categories-header">
+      <a class="categories-brand" href="homepage.html" aria-label="Assonora Local Services home">
+        <span class="categories-brand-mark" aria-hidden="true">A</span>
+        <span><strong>Assonora</strong><small>LOCAL SERVICES</small></span>
+      </a>
+      <nav class="categories-nav" aria-label="Customer navigation"><a href="homepage.html" data-customer-link="home">Home</a><a href="categories.html" data-customer-link="categories">Category</a><a href="providers.html" data-customer-link="providers">Provider</a><a href="services.html" class="is-current" aria-current="page" data-customer-link="services">Services</a><a href="customer-dashboard.html" data-customer-link="bookings">My bookings</a><a href="customer-activity.html" data-customer-link="activity">Recent activity</a></nav>
+      <div class="categories-header-actions">
+        <span class="categories-location"><span aria-hidden="true">⌖</span> Assonora, Goa</span>
+        <a class="categories-login" href="login.html">Log in</a>
+      </div>
+    </header>
+
+    <nav class="showcase-breadcrumb" aria-label="Breadcrumb">
+      <a href="homepage.html">Home</a><span>›</span>
+      <a href="providers.html">Providers</a><span>›</span>
+      <a class="booking-provider-crumb" href="providers.html">Provider profile</a><span>›</span>
+      <span aria-current="page">Request service</span>
+    </nav>
+
+    <section class="booking-layout">
+      <form class="showcase-panel booking-form" method="post" novalidate>
+        <p class="categories-eyebrow">BOOK A LOCAL PROFESSIONAL</p>
+        <h1>Request a service</h1>
+        <p class="showcase-lead">Tell us what you need and choose a time that works for you.</p>
+
+        <div class="booking-provider">
+          <span class="showcase-person-avatar avatar-one" aria-hidden="true">…</span>
+          <div><strong>Loading provider…</strong><small>Loading provider details…</small></div>
+          <span class="showcase-verified">Provider</span>
+        </div>
+
+        <div class="booking-fields">
+          <label class="showcase-label">
+            <span class="booking-label-text">Service <span class="booking-required" aria-hidden="true">*</span></span>
+            <span class="booking-service-placeholder">Loading available services…</span>
+          </label>
+          <label class="showcase-label">
+            <span class="booking-label-text">What do you need help with? <span class="booking-required" aria-hidden="true">*</span></span>
+            <textarea id="problem-description" name="problem_description" required rows="4" maxlength="4000" placeholder="Describe the work you need and any helpful details."></textarea>
+          </label>
+          <div class="showcase-form-grid">
+            <label class="showcase-label">
+              <span class="booking-label-text">Preferred date <span class="booking-required" aria-hidden="true">*</span></span>
+              <input id="preferred-date" name="preferred_date" type="date" required>
+            </label>
+            <label class="showcase-label">
+              <span class="booking-label-text">Preferred time <span class="booking-required" aria-hidden="true">*</span></span>
+              <input id="preferred-time" name="preferred_time" type="time" step="60" required>
+              <small class="booking-field-hint">Choose any available time.</small>
+            </label>
+          </div>
+          <label class="showcase-label">
+            <span class="booking-label-text">Service address <span class="booking-required" aria-hidden="true">*</span></span>
+            <textarea id="service-address" name="service_address" required rows="3" maxlength="255" placeholder="Enter the full address where the service is needed."></textarea>
+          </label>
+        </div>
+
+        <div class="booking-submit-row">
+          <button class="showcase-submit" type="submit">Send service request <span aria-hidden="true">→</span></button>
+          <p class="booking-privacy">Your address and contact details are shared with this provider for your request.</p>
+        </div>
+      </form>
+
+      <aside class="showcase-panel booking-summary">
+        <p class="categories-eyebrow">YOUR REQUEST</p>
+        <h2>What happens next?</h2>
+        <ol class="booking-steps">
+          <li><span>1</span><div><strong>Send your request</strong><small>Share the service and a suitable time.</small></div></li>
+          <li><span>2</span><div><strong>Provider responds</strong><small>The provider will confirm availability.</small></div></li>
+          <li><span>3</span><div><strong>Agree on the details</strong><small>Confirm the work and final price together.</small></div></li>
+        </ol>
+        <div class="booking-safe">✓ <span><strong>Local and trusted</strong><small>Connect with professionals in your area.</small></span></div>
+      </aside>
+    </section>
+  </main>
+  <script src="app.js?v=20261224-15" defer></script>
+</body>
+</html>
