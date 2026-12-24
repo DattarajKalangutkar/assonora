@@ -421,16 +421,24 @@
     host.replaceChildren(panel);
     const rows = panel.querySelector('.rate-rows');
     const existing = servicesResult.data;
+    const providerCategoryId = existing[0]?.provider_category_id ?? existing[0]?.category_id;
+    const categoryServices = categoriesResult.data.filter((service) => String(service.category_id) === String(providerCategoryId));
     function addRateRow(item = null) {
       const row = document.createElement('div');
       row.className = 'rate-edit-row';
-      row.innerHTML = `<select aria-label="Service">${categoriesResult.data.map((service) => `<option value="${service.id}" ${String(item?.service_id) === String(service.id) ? 'selected' : ''}>${esc(service.service_name)} · ${esc(service.category_name)}</option>`).join('')}</select><input aria-label="Rate in rupees" type="number" min="0" step="0.01" value="${item ? esc(item.rate) : ''}" placeholder="Rate"><select aria-label="Rate type"><option value="fixed">Fixed</option><option value="starting_from">Starting from</option><option value="inspection_required">After inspection</option></select><button class="tiny-button reject" type="button">Remove</button>`;
+      row.innerHTML = `<select aria-label="Service">${categoryServices.map((service) => `<option value="${service.id}" ${String(item?.service_id) === String(service.id) ? 'selected' : ''}>${esc(service.name)}</option>`).join('')}</select><input aria-label="Rate" type="number" min="0" step="0.01" value="${item ? esc(item.rate) : ''}" placeholder="Rate"><select aria-label="Rate type"><option value="fixed">Fixed</option><option value="starting_from">Starting from</option><option value="inspection_required">After inspection</option></select><button class="tiny-button reject" type="button">Remove</button>`;
       if (item) row.querySelectorAll('select')[1].value = item.rate_type;
       row.querySelector('button').addEventListener('click', () => row.remove());
       rows.append(row);
     }
-    existing.forEach(addRateRow);
-    panel.querySelector('.rate-add').addEventListener('click', () => addRateRow());
+    existing.filter((item) => String(item.category_id) === String(providerCategoryId)).forEach(addRateRow);
+    const addButton = panel.querySelector('.rate-add');
+    addButton.disabled = categoryServices.length === 0;
+    if (categoryServices.length === 0) {
+      message(panel, 'Your service category could not be found. Please contact the administrator.', 'error');
+    } else {
+      addButton.addEventListener('click', () => addRateRow());
+    }
     panel.querySelector('.rate-save').addEventListener('click', async (event) => {
       const items = [...rows.querySelectorAll('.rate-edit-row')].map((row) => ({ service_id: Number(row.querySelector('select').value), rate: Number(row.querySelector('input').value), rate_type: row.querySelectorAll('select')[1].value }));
       try { await request('providers/me/services', { method: 'PUT', body: { services: items } }); message(panel, 'Your services and rates were saved.'); }

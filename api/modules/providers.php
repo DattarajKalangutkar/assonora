@@ -174,9 +174,15 @@ function providers_handle(string $method, ?string $segment, ?string $action): ne
             }
         }
         api_success(api_rows(
-            'SELECT ps.id, ps.service_id, s.name AS service_name, c.name AS category_name, ps.rate, ps.rate_type, ps.notes
+            'SELECT ps.id, ps.service_id, s.category_id,
+                    (SELECT original_service.category_id
+                     FROM provider_services original_provider_service
+                     JOIN services original_service ON original_service.id = original_provider_service.service_id
+                     WHERE original_provider_service.provider_id = ps.provider_id
+                     ORDER BY original_provider_service.id LIMIT 1) AS provider_category_id,
+                    s.name AS service_name, c.name AS category_name, ps.rate, ps.rate_type, ps.notes
              FROM provider_services ps JOIN services s ON s.id = ps.service_id JOIN service_categories c ON c.id = s.category_id
-             WHERE ps.provider_id = ? AND ps.is_active = 1 AND s.is_active = 1 AND c.is_active = 1 ORDER BY c.sort_order, s.name',
+             WHERE ps.provider_id = ? AND ps.is_active = 1 AND s.is_active = 1 AND c.is_active = 1 ORDER BY ps.id',
             'i', [$providerId]
         ));
     }
@@ -192,9 +198,19 @@ function providers_handle(string $method, ?string $segment, ?string $action): ne
         }
         $input = api_json_input();
         $services = $input['services'] ?? null;
-        if (!is_array($services) || count($services) > 100) {
-            api_error(422, 'Provide a valid list of services and rates.');
+        if (!is_array($services) || count($services) < 1 || count($services) > 100) {
+            api_error(422, 'Keep at least one service in your price list.');
         }
+        $providerCategory = api_row(
+            'SELECT s.category_id
+             FROM provider_services ps JOIN services s ON s.id = ps.service_id
+             WHERE ps.provider_id = ? ORDER BY ps.id LIMIT 1',
+            'i', [$providerId]
+        );
+        if (!$providerCategory) {
+            api_error(409, 'Your service category could not be found. Ask the administrator to set up your services.');
+        }
+        $providerCategoryId = (int)$providerCategory['category_id'];
         api_db()->begin_transaction();
         try {
             api_execute('UPDATE provider_services SET is_active = 0 WHERE provider_id = ?', 'i', [$providerId]);
@@ -208,8 +224,8 @@ function providers_handle(string $method, ?string $segment, ?string $action): ne
                 if (!$serviceId || $rate === false || $rate < 0 || $rate > 99999999 || !in_array($rateType, ['fixed', 'starting_from', 'inspection_required'], true)) {
                     api_error(422, 'Enter a valid service and rate.');
                 }
-                if (!api_row('SELECT id FROM services WHERE id = ? AND is_active = 1', 'i', [(int)$serviceId])) {
-                    api_error(422, 'One of the selected services is unavailable.');
+                if (!api_row('SELECT id FROM services WHERE id = ? AND category_id = ? AND is_active = 1', 'ii', [(int)$serviceId, $providerCategoryId])) {
+                    api_error(422, 'Choose services from your provider category only.');
                 }
                 $notes = is_string($service['notes'] ?? null) ? substr(trim($service['notes']), 0, 255) : null;
                 api_query(
