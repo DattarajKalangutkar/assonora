@@ -11,7 +11,7 @@ define('API_DB_NAME', getenv('ASSONORA_DB_NAME') ?: ($databasePath !== '' ? rawu
 define('API_DB_USER', getenv('ASSONORA_DB_USER') ?: (is_array($databaseParts) && isset($databaseParts['user']) ? rawurldecode($databaseParts['user']) : 'root'));
 define('API_DB_PASSWORD', getenv('ASSONORA_DB_PASSWORD') ?: (is_array($databaseParts) && isset($databaseParts['pass']) ? rawurldecode($databaseParts['pass']) : ''));
 define('API_DB_PORT', max(1, min(65535, (int)(getenv('ASSONORA_DB_PORT') ?: (is_array($databaseParts) ? ($databaseParts['port'] ?? 3306) : 3306)))));
-$allowedOrigins = getenv('ASSONORA_ALLOWED_ORIGINS') ?: 'http://localhost,http://127.0.0.1';
+$allowedOrigins = getenv('ASSONORA_ALLOWED_ORIGINS') ?: 'http://localhost,http://127.0.0.1,https://assonora.ethiodeploy.app';
 define('API_ALLOWED_ORIGINS', array_values(array_filter(array_map('trim', explode(',', $allowedOrigins)))));
 define('API_TOKEN_TTL_SECONDS', max(600, (int)(getenv('ASSONORA_TOKEN_TTL_SECONDS') ?: 28800)));
 define('API_MAX_JSON_BYTES', 1048576);
