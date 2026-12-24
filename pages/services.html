@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f8f6">
+  <meta name="description" content="Search local services and find providers in Assonora, Goa.">
+  <title>Find a Service | Assonora</title>
+  <link rel="stylesheet" href="../styles.css?v=20261224-8">
+</head>
+<body class="categories-page">
+  <main class="categories-shell">
+    <header class="categories-header">
+      <a class="categories-brand" href="homepage.html" aria-label="Assonora Local Services home">
+        <span class="categories-brand-mark" aria-hidden="true">A</span>
+        <span><strong>Assonora</strong><small>LOCAL SERVICES</small></span>
+      </a>
+      <nav class="categories-nav" aria-label="Main navigation">
+        <a href="homepage.html">Home</a>
+        <a href="categories.html">Categories</a>
+        <a href="providers.html">Provider</a>
+        <a class="is-current" href="services.html" aria-current="page">Services</a>
+      </nav>
+      <div class="categories-header-actions">
+        <span class="categories-location"><span aria-hidden="true">⌖</span> Assonora, Goa</span>
+        <a class="categories-login" href="login.html">Log in</a>
+      </div>
+    </header>
+
+    <section class="categories-intro services-intro" aria-labelledby="services-title">
+      <p class="categories-eyebrow">Find the right local help</p>
+      <h1 id="services-title">Search services and providers</h1>
+      <p>Choose a service to see local providers who offer it.</p>
+      <form class="categories-search" id="services-search-form" role="search">
+        <span aria-hidden="true">⌕</span>
+        <label class="visually-hidden" for="services-search-input">Search services</label>
+        <input id="services-search-input" type="search" placeholder="Search for a service, such as AC repair">
+        <button type="submit">Search <span aria-hidden="true">→</span></button>
+      </form>
+    </section>
+
+    <section class="services-directory" aria-labelledby="services-list-title">
+      <div class="categories-section-heading">
+        <div><p class="categories-eyebrow">Browse available services</p><h2 id="services-list-title">All services</h2></div>
+        <span class="services-result-count" aria-live="polite">Loading services…</span>
+      </div>
+      <div class="services-directory-grid" aria-live="polite"><p class="api-empty">Loading services…</p></div>
+    </section>
+
+    <footer class="categories-footer">
+      <a class="categories-footer-brand" href="homepage.html">Assonora <span>Local Services</span></a>
+      <span>Proudly serving Assonora, Goa</span>
+      <a href="provider-create.html">Become a local provider →</a>
+    </footer>
+  </main>
+  <script src="app.js?v=20261224-9" defer></script>
+</body>
+</html>

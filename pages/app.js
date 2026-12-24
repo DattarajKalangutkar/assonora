@@ -95,6 +95,39 @@
     if (popular) popular.innerHTML = categories.length ? categories.slice(0, 5).map((category) => `<li><a href="providers.html?category_id=${category.id}"><span class="popular-icon">${esc(category.icon || '✦')}</span><span>${esc(category.name)}</span><strong>Browse</strong></a></li>`).join('') : '<li><span>No services are listed yet.</span></li>';
   }
 
+  async function loadServicesDirectory() {
+    const grid = document.querySelector('.services-directory-grid');
+    const form = document.querySelector('#services-search-form');
+    const count = document.querySelector('.services-result-count');
+    if (!grid || !form) return;
+
+    const [serviceResult, categoryResult] = await Promise.all([
+      request('services', { auth: false }),
+      request('categories', { auth: false }),
+    ]);
+    const services = serviceResult.data || [];
+    const categories = categoryResult.data || [];
+    const input = form.querySelector('input[type="search"]');
+
+    const renderServices = () => {
+      const query = input.value.trim().toLowerCase();
+      const filteredServices = services.filter((service) => {
+        const searchableText = `${service.name} ${service.category_name} ${service.description || ''}`.toLowerCase();
+        return searchableText.includes(query);
+      });
+
+      count.textContent = query ? `${filteredServices.length} matching services` : `${services.length} services available`;
+      grid.innerHTML = filteredServices.length ? filteredServices.map((service) => {
+        const category = categories.find((item) => Number(item.id) === Number(service.category_id));
+        return `<a class="service-card directory-service-card" href="providers.html?service_id=${service.id}"><span class="service-icon" aria-hidden="true">${esc(category?.icon || '✦')}</span><span class="service-copy"><strong>${esc(service.name)}</strong><small>${esc(service.category_name)}</small><small>${esc(service.description || 'See local providers offering this service.')}</small></span><span class="service-arrow">Find providers <span aria-hidden="true">→</span></span></a>`;
+      }).join('') : '<p class="api-empty">No services match that search. Try another service name.</p>';
+    };
+
+    form.addEventListener('submit', (event) => event.preventDefault());
+    input.addEventListener('input', renderServices);
+    renderServices();
+  }
+
   async function loadMobileView() {
     const categories = (await request('categories', { auth: false })).data;
     const list = document.querySelector('.phone-categories');
@@ -108,11 +141,43 @@
     if (!list) return;
     const params = new URLSearchParams(window.location.search);
     const [result, categories, serviceResult] = await Promise.all([request('providers', { auth: false, query: { category_id: params.get('category_id'), service_id: params.get('service_id'), q: params.get('q'), sort: params.get('sort') || 'rating' } }), request('categories', { auth: false }), request('services', { auth: false })]);
+    const categoryItems = categories.data || [];
+    const serviceItems = serviceResult.data || [];
+    const categoryFilter = document.querySelector('#provider-category-filter');
+    const serviceFilter = document.querySelector('#provider-service-filter');
+    const requestedService = serviceItems.find((item) => String(item.id) === params.get('service_id'));
+    let selectedCategoryId = params.get('category_id') || String(requestedService?.category_id || '');
+    if (categoryFilter && serviceFilter) {
+      categoryFilter.innerHTML = '<option value="">All categories</option>' + categoryItems.map((category) => `<option value="${category.id}">${esc(category.name)}</option>`).join('');
+      categoryFilter.value = selectedCategoryId;
+
+      const updateServiceOptions = () => {
+        const matchingServices = serviceItems.filter((service) => String(service.category_id) === categoryFilter.value);
+        serviceFilter.disabled = !categoryFilter.value;
+        serviceFilter.innerHTML = categoryFilter.value
+          ? '<option value="">All services in this category</option>' + matchingServices.map((service) => `<option value="${service.id}">${esc(service.name)}</option>`).join('')
+          : '<option value="">Choose a category first</option>';
+        serviceFilter.value = matchingServices.some((service) => String(service.id) === params.get('service_id')) ? params.get('service_id') : '';
+      };
+
+      updateServiceOptions();
+      categoryFilter.addEventListener('change', () => {
+        if (categoryFilter.value) params.set('category_id', categoryFilter.value);
+        else params.delete('category_id');
+        params.delete('service_id');
+        window.location.search = params.toString();
+      });
+      serviceFilter.addEventListener('change', () => {
+        if (serviceFilter.value) params.set('service_id', serviceFilter.value);
+        else params.delete('service_id');
+        window.location.search = params.toString();
+      });
+    }
     const heading = document.querySelector('.showcase-listing-head h1');
     let breadcrumbLabel = 'All providers';
     if (heading) {
-      const category = categories.data.find((item) => String(item.id) === params.get('category_id'));
-      const service = serviceResult.data.find((item) => String(item.id) === params.get('service_id'));
+      const category = categoryItems.find((item) => String(item.id) === selectedCategoryId);
+      const service = requestedService;
       breadcrumbLabel = service?.name || category?.name || 'All providers';
       heading.textContent = service ? `${service.name} providers in Assonora` : category ? `${category.name} providers in Assonora` : 'Local providers in Assonora';
     }
@@ -139,23 +204,25 @@
       params.set('q', search.querySelector('input').value.trim());
       window.location.search = params.toString();
     }, { once: true });
-    list.querySelectorAll('.showcase-provider-row,.showcase-pagination,.directory-empty,.api-empty').forEach((node) => node.remove());
+    list.querySelectorAll('.directory-provider-card,.showcase-pagination,.directory-empty,.api-empty').forEach((node) => node.remove());
     if (!list.dataset.cardNavigationReady) {
       list.addEventListener('click', (event) => {
-        const card = event.target.closest('.showcase-provider-row');
+        const card = event.target.closest('.directory-provider-card');
         if (card && !event.target.closest('a, button')) window.location.href = card.dataset.providerUrl;
       });
       list.dataset.cardNavigationReady = 'true';
     }
-    if (!result.data.length) {
+    const providers = result.data || [];
+    if (!providers.length) {
       list.insertAdjacentHTML('afterbegin', '<p class="api-empty directory-empty">No providers match yet. Try another service or search.</p>');
       return;
     }
-    result.data.forEach((provider) => {
+    providers.forEach((provider) => {
       const initials = provider.full_name.split(/\s+/).map((part) => part[0]).slice(0, 2).join('');
-      const phoneLink = provider.phone ? `<a class="showcase-action showcase-call" href="tel:${encodeURIComponent(provider.phone)}">Call</a><a class="showcase-action showcase-call" href="https://wa.me/${encodeURIComponent(provider.phone.replace(/\D/g, ''))}">WhatsApp</a>` : '';
-      const price = provider.starting_price === null || provider.starting_price === undefined ? 'Price after inspection' : `Services from ₹${new Intl.NumberFormat('en-IN', { maximumFractionDigits: 2 }).format(Number(provider.starting_price))}`;
-      list.insertAdjacentHTML('beforeend', `<article class="showcase-provider-row" data-provider-url="provider-profile.html?id=${provider.id}"><div class="showcase-person-avatar avatar-one">${provider.profile_image_path ? `<img src="${esc(new URL(provider.profile_image_path, window.location.href).href)}" alt="">` : esc(initials)}</div><div class="showcase-person-copy"><h2><a class="showcase-provider-name" href="provider-profile.html?id=${provider.id}">${esc(provider.full_name)}</a> <span class="showcase-verified">✓ Verified</span></h2><p class="showcase-rating">★ ${esc(provider.rating)} <span>(${esc(provider.review_count)} reviews)</span></p><p>${esc(provider.experience_years)} years experience</p><p class="showcase-place">⌖ ${esc(provider.service_area)}</p><p>${esc(provider.categories || '')} · <strong class="provider-starting-price">${esc(price)}</strong></p></div><div class="showcase-provider-actions">${phoneLink}<a class="showcase-action showcase-call" href="book-service.html?provider_id=${provider.id}">Request service</a><a class="showcase-action showcase-profile" href="provider-profile.html?id=${provider.id}">View profile</a></div></article>`);
+      const startingPrice = provider.starting_price === null || provider.starting_price === undefined
+        ? 'Price after inspection'
+        : `From ${formatRate(provider.starting_price, 'fixed')}`;
+      list.insertAdjacentHTML('beforeend', `<article class="home-provider-card directory-provider-card" data-provider-url="provider-profile.html?id=${provider.id}"><div class="home-provider-avatar avatar-sage">${provider.profile_image_path ? `<img src="${esc(new URL(provider.profile_image_path, window.location.href).href)}" alt="">` : esc(initials)}<span class="home-verified" aria-label="Verified provider">✓</span></div><div class="home-provider-info"><p class="home-provider-category">${esc(provider.categories || 'Local provider')}</p><h3>${esc(provider.full_name)}</h3><p class="home-provider-meta"><span class="home-stars">★ ${esc(provider.rating)}</span><span>${esc(provider.review_count)} reviews</span></p><p class="home-provider-place">${esc(provider.service_area || 'Assonora, Goa')}</p><p class="home-provider-price">${esc(startingPrice)}</p></div><div class="home-provider-actions"><a class="home-provider-link" href="provider-profile.html?id=${provider.id}">View</a><a class="home-provider-book" href="book-service.html?provider_id=${provider.id}">Book</a></div></article>`);
     });
   }
 
@@ -177,11 +244,13 @@
     ]);
     const profile = profileResult.data;
     const reviews = reviewResult.data || [];
+    const providerCategories = [...new Set((profile.services || []).map((service) => service.category_name).filter(Boolean))];
     const name = profile.full_name || 'Local provider';
     document.title = `${name} | Assonora Local Services`;
     document.querySelector('.profile-name h1').textContent = name;
     document.querySelector('.profile-current-name').textContent = name;
-    document.querySelector('.profile-name p:last-child').textContent = `${profile.business_name || profile.services?.[0]?.category_name || 'Local provider'} · ${profile.experience_years || 0} years experience`;
+    document.querySelector('.profile-provider-category').textContent = providerCategories.join(' · ') || 'Local provider';
+    document.querySelector('.profile-details').textContent = `${profile.business_name || 'Local provider'} · ${profile.experience_years || 0} years experience`;
     document.querySelector('.profile-name .showcase-rating').innerHTML = `★ ${esc(profile.rating ?? 0)} <span>(${esc(profile.review_count ?? reviews.length)} reviews)</span>`;
     document.querySelector('.profile-rating').textContent = `★ ${esc(profile.rating ?? 0)}`;
     document.querySelector('.review-count').textContent = `(${esc(profile.review_count ?? reviews.length)})`;
@@ -190,17 +259,10 @@
     facts[0].innerHTML = `⌖ <strong>${esc(profile.service_area || 'Service area not listed')}</strong>`;
     facts[1].innerHTML = `◷ <strong>${esc(profile.experience_years || 0)} years experience</strong>`;
     facts[2].innerHTML = `✓ <strong>${profile.verification_status === 'verified' ? 'Identity verified' : 'Verification pending'}</strong>`;
-    document.querySelector('.profile-service-area').textContent = profile.service_area || 'Service area not listed';
     const serviceList = document.querySelector('.profile-services ul');
     serviceList.innerHTML = (profile.services || []).map((service) => `<li><strong>${esc(service.service_name)}</strong> · ${esc(formatRate(service.rate, service.rate_type))}</li>`).join('') || '<li>No services have been added yet.</li>';
-    const bookingLink = document.querySelector('.profile-booking .showcase-primary');
+    const bookingLink = document.querySelector('.profile-book-top');
     if (bookingLink) bookingLink.href = `book-service.html?provider_id=${profile.id}`;
-    const call = document.querySelector('.profile-booking .showcase-call');
-    if (call && profile.phone) call.href = `tel:${encodeURIComponent(profile.phone)}`;
-    else call?.remove();
-    const whatsapp = document.querySelector('.profile-booking .showcase-whatsapp');
-    if (whatsapp && profile.phone) whatsapp.href = `https://wa.me/${encodeURIComponent(profile.phone.replace(/\D/g, ''))}`;
-    else whatsapp?.remove();
     if (profile.profile_image_path) {
       const avatar = document.querySelector('.profile-avatar');
       avatar.innerHTML = `<img src="${esc(new URL(profile.profile_image_path, window.location.href).href)}" alt="${esc(name)}">`;
@@ -892,6 +954,7 @@
     'homepage.html': loadHome,
     'categories.html': loadCategories,
     'providers.html': loadProviders,
+    'services.html': loadServicesDirectory,
     'provider-profile.html': loadProfile,
     'book-service.html': loadBooking,
     'provider-dashboard.html': loadProviderDashboard,
