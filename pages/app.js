@@ -1,4 +1,4 @@
-(() => {
+﻿(() => {
   'use strict';
 
   const apiFile = new URL('../api/index.php', window.location.href);
@@ -140,15 +140,22 @@
       window.location.search = params.toString();
     }, { once: true });
     list.querySelectorAll('.showcase-provider-row,.showcase-pagination,.directory-empty,.api-empty').forEach((node) => node.remove());
+    if (!list.dataset.cardNavigationReady) {
+      list.addEventListener('click', (event) => {
+        const card = event.target.closest('.showcase-provider-row');
+        if (card && !event.target.closest('a, button')) window.location.href = card.dataset.providerUrl;
+      });
+      list.dataset.cardNavigationReady = 'true';
+    }
     if (!result.data.length) {
       list.insertAdjacentHTML('afterbegin', '<p class="api-empty directory-empty">No providers match yet. Try another service or search.</p>');
       return;
     }
     result.data.forEach((provider) => {
       const initials = provider.full_name.split(/\s+/).map((part) => part[0]).slice(0, 2).join('');
-      const phoneLink = provider.phone ? `<a class="showcase-action showcase-call" href="tel:${encodeURIComponent(provider.phone)}">Call</a><a class="showcase-action showcase-whatsapp" href="https://wa.me/${encodeURIComponent(provider.phone.replace(/\D/g, ''))}">WhatsApp</a>` : '';
+      const phoneLink = provider.phone ? `<a class="showcase-action showcase-call" href="tel:${encodeURIComponent(provider.phone)}">Call</a><a class="showcase-action showcase-call" href="https://wa.me/${encodeURIComponent(provider.phone.replace(/\D/g, ''))}">WhatsApp</a>` : '';
       const price = provider.starting_price === null || provider.starting_price === undefined ? 'Price after inspection' : `Services from ₹${new Intl.NumberFormat('en-IN', { maximumFractionDigits: 2 }).format(Number(provider.starting_price))}`;
-      list.insertAdjacentHTML('beforeend', `<article class="showcase-provider-row"><div class="showcase-person-avatar avatar-one">${provider.profile_image_path ? `<img src="${esc(new URL(provider.profile_image_path, window.location.href).href)}" alt="">` : esc(initials)}</div><div class="showcase-person-copy"><h2>${esc(provider.full_name)} <span class="showcase-verified">✓ Verified</span></h2><p class="showcase-rating">★ ${esc(provider.rating)} <span>(${esc(provider.review_count)} reviews)</span></p><p>${esc(provider.experience_years)} years experience</p><p class="showcase-place">⌖ ${esc(provider.service_area)}</p><p>${esc(provider.categories || '')} · <strong class="provider-starting-price">${esc(price)}</strong></p></div><div class="showcase-provider-actions">${phoneLink}<a class="showcase-action showcase-profile" href="provider-profile.html?id=${provider.id}">View profile</a></div></article>`);
+      list.insertAdjacentHTML('beforeend', `<article class="showcase-provider-row" data-provider-url="provider-profile.html?id=${provider.id}"><div class="showcase-person-avatar avatar-one">${provider.profile_image_path ? `<img src="${esc(new URL(provider.profile_image_path, window.location.href).href)}" alt="">` : esc(initials)}</div><div class="showcase-person-copy"><h2><a class="showcase-provider-name" href="provider-profile.html?id=${provider.id}">${esc(provider.full_name)}</a> <span class="showcase-verified">✓ Verified</span></h2><p class="showcase-rating">★ ${esc(provider.rating)} <span>(${esc(provider.review_count)} reviews)</span></p><p>${esc(provider.experience_years)} years experience</p><p class="showcase-place">⌖ ${esc(provider.service_area)}</p><p>${esc(provider.categories || '')} · <strong class="provider-starting-price">${esc(price)}</strong></p></div><div class="showcase-provider-actions">${phoneLink}<a class="showcase-action showcase-call" href="book-service.html?provider_id=${provider.id}">Request service</a><a class="showcase-action showcase-profile" href="provider-profile.html?id=${provider.id}">View profile</a></div></article>`);
     });
   }
 
@@ -271,7 +278,7 @@
     form.addEventListener('submit', async (event) => {
       event.preventDefault();
       if (!token()) {
-        window.location.href = `login.html?next=${encodeURIComponent(window.location.pathname + window.location.search)}`;
+        window.location.href = `login.html?reason=service-request&next=${encodeURIComponent(window.location.pathname + window.location.search)}`;
         return;
       }
       const button = submitButton;
@@ -575,7 +582,9 @@
   async function loadLogin() {
     const form = document.querySelector('#login-form');
     if (!form) return;
-    if (new URLSearchParams(window.location.search).get('registered') === '1') message(form, 'Your account is ready. Sign in to continue.');
+    const query = new URLSearchParams(window.location.search);
+    if (query.get('registered') === '1') message(form, 'Your account is ready. Sign in to continue.');
+    if (query.get('reason') === 'service-request') message(form, 'Please sign in to send your service request. You will return to it after signing in.');
     form.addEventListener('submit', async (event) => {
       event.preventDefault();
       const button = form.querySelector('button[type="submit"]');
