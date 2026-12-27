@@ -635,6 +635,7 @@
   async function loadLogin() {
     const form = document.querySelector('#login-form');
     if (!form) return;
+    loadGoogleSignIn();
     const query = new URLSearchParams(window.location.search);
     if (query.get('registered') === '1') message(form, 'Your account is ready. Sign in to continue.');
     if (query.get('reason') === 'service-request') message(form, 'Please sign in to send your service request. You will return to it after signing in.');
@@ -656,16 +657,114 @@
   }
 
   async function loadRegistration() {
-    const form = document.querySelector('#register-form');
-    if (!form) return;
-    form.addEventListener('submit', async (event) => {
-      event.preventDefault();
-      const button = form.querySelector('button[type="submit"]');
-      setBusy(button, true, 'Creating account…');
+    if (!document.querySelector('#google-signin-button')) return;
+    loadGoogleSignIn();
+  }
+
+  function customerRedirect() {
+    const next = new URLSearchParams(window.location.search).get('next');
+    if (next) {
       try {
-        await request('auth/register', { method: 'POST', auth: false, body: { full_name: form.full_name.value, email: form.email.value, phone: form.phone.value, password: form.password.value } });
-        window.location.href = 'login.html?registered=1';
-      } catch (error) { message(form, error.message, 'error'); setBusy(button, false); }
+        const destination = new URL(next, window.location.href);
+        const pagesPath = new URL('.', window.location.href).pathname;
+        if (destination.origin === window.location.origin && destination.pathname.startsWith(pagesPath)) {
+          return destination.pathname + destination.search + destination.hash;
+        }
+      } catch { /* Use the customer dashboard when the requested destination is invalid. */ }
+    }
+    return 'customer-dashboard.html';
+  }
+
+  async function loadGoogleSignIn() {
+    const button = document.querySelector('#google-signin-button');
+    const status = document.querySelector('#google-signin-message');
+    if (!button) return;
+    try {
+      const config = (await request('auth/google-config', { auth: false })).data;
+      if (!config.enabled || !config.client_id) {
+        status.textContent = 'Google sign-in is not set up yet.';
+        return;
+      }
+      await loadGoogleIdentityScript();
+      const nonceBytes = crypto.getRandomValues(new Uint8Array(32));
+      const nonce = btoa(String.fromCharCode(...nonceBytes)).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
+      window.google.accounts.id.initialize({
+        client_id: config.client_id,
+        nonce,
+        callback: async (response) => {
+          if (!response.credential) {
+            message(status, 'Google could not complete sign-in. Please try again.', 'error');
+            return;
+          }
+          button.setAttribute('aria-busy', 'true');
+          try {
+            const result = (await request('auth/google', { method: 'POST', auth: false, body: { credential: response.credential, nonce } })).data;
+            sessionStorage.setItem(tokenKey, result.token);
+            sessionStorage.setItem('assonora_customer_name', result.user.full_name || 'Customer');
+            if (result.needs_phone) await showGooglePhonePrompt();
+            window.location.href = customerRedirect();
+          } catch (error) {
+            message(status, error.message, 'error');
+          } finally {
+            button.removeAttribute('aria-busy');
+          }
+        },
+      });
+      window.google.accounts.id.renderButton(button, {
+        type: 'standard', theme: 'outline', size: 'large',
+        text: window.location.pathname.endsWith('/register.html') ? 'signup_with' : 'continue_with',
+        shape: 'rectangular', width: 280, logo_alignment: 'left',
+      });
+    } catch {
+      status.textContent = 'Google sign-in could not load. Please try again in a moment.';
+    }
+  }
+
+  function loadGoogleIdentityScript() {
+    if (window.google?.accounts?.id) return Promise.resolve();
+    return new Promise((resolve, reject) => {
+      const existingScript = document.querySelector('script[data-google-identity]');
+      if (existingScript) {
+        existingScript.addEventListener('load', resolve, { once: true });
+        existingScript.addEventListener('error', reject, { once: true });
+        return;
+      }
+      const script = document.createElement('script');
+      script.src = 'https://accounts.google.com/gsi/client';
+      script.async = true;
+      script.defer = true;
+      script.dataset.googleIdentity = 'true';
+      script.onload = resolve;
+      script.onerror = reject;
+      document.head.append(script);
+    });
+  }
+
+  function showGooglePhonePrompt() {
+    return new Promise((resolve) => {
+      const dialog = document.createElement('dialog');
+      dialog.className = 'google-phone-dialog';
+      dialog.setAttribute('aria-labelledby', 'google-phone-title');
+      dialog.innerHTML = '<form class="google-phone-card" id="google-phone-form"><p class="categories-eyebrow">One quick detail</p><h2 id="google-phone-title">Add your phone number</h2><p>We’ll use it for booking updates from your local service provider.</p><label class="showcase-label">Phone number <span>*</span><input name="phone" type="tel" required maxlength="30" autocomplete="tel" placeholder="+91 98765 43210"></label><p class="google-phone-error" role="alert"></p><button class="showcase-submit" type="submit">Continue <span aria-hidden="true">→</span></button></form>';
+      document.body.append(dialog);
+      const form = dialog.querySelector('#google-phone-form');
+      form.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        const button = form.querySelector('button[type="submit"]');
+        setBusy(button, true, 'Saving…');
+        try {
+          await request('auth/complete-profile', { method: 'POST', body: { phone: form.phone.value } });
+          dialog.close();
+          dialog.remove();
+          resolve();
+        } catch (error) {
+          form.querySelector('.google-phone-error').textContent = error.message;
+          setBusy(button, false);
+        }
+      });
+      dialog.addEventListener('cancel', (event) => event.preventDefault());
+      dialog.showModal();
+      form.phone.focus();
     });
   }
 

@@ -5,13 +5,15 @@ CREATE TABLE IF NOT EXISTS users (
   id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
   full_name VARCHAR(120) NOT NULL,
   email VARCHAR(254) NOT NULL,
-  phone VARCHAR(30) NOT NULL,
+  phone VARCHAR(30) NULL,
+  google_subject VARCHAR(255) NULL,
   password_hash VARCHAR(255) NOT NULL,
   role ENUM('admin','provider','customer') NOT NULL DEFAULT 'customer',
   status ENUM('pending','active','suspended') NOT NULL DEFAULT 'active',
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   UNIQUE KEY uq_users_email (email),
+  UNIQUE KEY uq_users_google_subject (google_subject),
   KEY idx_users_role_status (role, status)
 ) ENGINE=InnoDB;
 

@@ -22,6 +22,21 @@ try {
         }
     } while ($connection->more_results() && $connection->next_result());
     $connection->select_db(API_DB_NAME);
+    $userColumns = $connection->query("SELECT COLUMN_NAME, IS_NULLABLE FROM information_schema.columns WHERE table_schema = '" . $connection->real_escape_string(API_DB_NAME) . "' AND table_name = 'users'")->fetch_all(MYSQLI_ASSOC);
+    $userColumnMap = [];
+    foreach ($userColumns as $column) {
+        $userColumnMap[$column['COLUMN_NAME']] = $column;
+    }
+    if (!isset($userColumnMap['google_subject'])) {
+        $connection->query('ALTER TABLE users ADD COLUMN google_subject VARCHAR(255) NULL AFTER phone');
+    }
+    if (($userColumnMap['phone']['IS_NULLABLE'] ?? 'YES') !== 'YES') {
+        $connection->query('ALTER TABLE users MODIFY COLUMN phone VARCHAR(30) NULL');
+    }
+    $googleSubjectIndex = $connection->query("SELECT COUNT(*) FROM information_schema.statistics WHERE table_schema = '" . $connection->real_escape_string(API_DB_NAME) . "' AND table_name = 'users' AND index_name = 'uq_users_google_subject'")->fetch_row()[0];
+    if ((int)$googleSubjectIndex === 0) {
+        $connection->query('ALTER TABLE users ADD UNIQUE KEY uq_users_google_subject (google_subject)');
+    }
     $tableCount = (int)$connection->query("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = '" . $connection->real_escape_string(API_DB_NAME) . "'")->fetch_row()[0];
     $categoryCount = (int)$connection->query('SELECT COUNT(*) FROM service_categories')->fetch_row()[0];
     fwrite(STDOUT, 'Assonora database schema is ready: ' . $tableCount . ' tables and ' . $categoryCount . ' service categories.' . PHP_EOL);
