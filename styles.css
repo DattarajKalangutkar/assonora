@@ -384,3 +384,52 @@ nav{display:flex;gap:22px;align-items:center;flex-wrap:wrap;font-weight:700}nav 
 .customer-booking-service{margin:5px 0 0;color:#718078;font-size:10px;line-height:1.45}
 .customer-booking-actions>.customer-booking-status{display:inline-flex;align-items:center;gap:6px;min-height:29px;padding:5px 10px;border:1px solid currentColor;border-radius:999px;font-size:9px;font-weight:750;letter-spacing:.015em;line-height:1;white-space:nowrap}
 .customer-booking-actions>.customer-booking-status::before{width:6px;height:6px;flex:0 0 6px;border-radius:50%;background:currentColor;content:""}
+/* Provider profile page layout and compact mobile identity card. */
+.provider-profile-page .profile-layout{grid-template-columns:minmax(0,1fr);max-width:900px;margin-right:auto;margin-left:auto}
+.provider-profile-page .profile-main{gap:12px}
+.profile-services>.categories-eyebrow{margin:0 0 4px;color:#728579;font-size:9px;font-weight:750;letter-spacing:.08em;text-transform:uppercase}
+.profile-services h2{margin:0;color:#34463a;font-size:16px}
+.profile-services ul{display:grid;gap:8px;margin:12px 0 0;padding:0;list-style:none}
+.profile-services li{display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0;padding:11px 12px;border:1px solid #e5ece6;border-radius:10px;background:#f9fbf9;color:#2f6943;font-size:11px;font-weight:700}
+.profile-services li strong{min-width:0;color:#43584a;font-size:11px}
+.profile-services li span{flex:0 0 auto;padding:5px 8px;border:1px solid #dce9de;border-radius:7px;background:#fff;color:#2f6943;font-size:10px;font-weight:750;text-align:right}
+.profile-services li:only-child:not(:has(strong)){display:block;color:#77867b;font-weight:500}
+@media(max-width:560px){
+  .profile-cover-art{height:112px}
+  .profile-summary{display:grid;grid-template-columns:62px minmax(0,1fr);align-items:center;gap:8px 12px;padding:0 14px 15px}
+  .profile-summary .profile-avatar{grid-column:1;grid-row:1 / span 3;width:62px;height:62px;margin-top:-25px;border-radius:18px;font-size:17px}
+  .profile-summary .profile-name{grid-column:2;grid-row:1;min-width:0;align-self:end;padding-top:8px}
+  .profile-summary .profile-provider-category{display:inline-block;max-width:100%;overflow:hidden;margin:0 0 4px;padding:3px 7px;border:1px solid #e2ece4;border-radius:999px;background:#f4f8f4;color:#397758;font-size:8px;font-weight:750;text-overflow:ellipsis;white-space:nowrap}
+  .profile-summary .profile-name h1{font-size:19px;line-height:1.2}
+  .profile-summary .profile-name p{font-size:10px}
+  .profile-summary .profile-verified{grid-column:2;grid-row:2;justify-self:start;margin:0;font-size:9px}
+  .profile-summary .profile-book-top{grid-column:2;grid-row:3;justify-self:start;min-height:38px;margin-top:3px;padding:9px 16px;font-size:11px}
+  .profile-services{padding:15px}
+  .profile-services li{align-items:flex-start;padding:10px}
+}
+/* Compact provider information panel. */
+.provider-profile-page .profile-about{padding:15px 17px}
+.provider-profile-page .profile-about>.categories-eyebrow{margin:0 0 3px;color:#728579;font-size:9px;font-weight:750;letter-spacing:.08em;text-transform:uppercase}
+.provider-profile-page .profile-about h2{margin:0;color:#34463a;font-size:16px}
+.provider-profile-page .profile-about>p:not(.categories-eyebrow){margin:6px 0 10px;line-height:1.55}
+.provider-profile-page .profile-facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.provider-profile-page .profile-facts span{display:flex;align-items:flex-start;gap:6px;min-width:0;padding:8px 9px;border-color:#e5ece6;border-radius:9px;background:#f8faf8;color:#728579;font-size:10px;line-height:1.4}
+.provider-profile-page .profile-facts strong{margin:0;color:#4b5e50;font-weight:650;overflow-wrap:anywhere}
+@media(max-width:560px){.provider-profile-page .profile-about{padding:13px}.provider-profile-page .profile-about>p:not(.categories-eyebrow){margin:5px 0 8px;font-size:10px}.provider-profile-page .profile-facts{gap:6px}.provider-profile-page .profile-facts span{padding:7px;font-size:9px}}
+/* Compact, balanced provider header for phone widths. */
+@media(max-width:680px){
+  .provider-profile-page .profile-cover-art{height:88px}
+  .provider-profile-page .profile-summary{display:grid;grid-template-columns:58px minmax(0,1fr) auto;align-items:center;gap:5px 10px;padding:0 12px 12px}
+  .provider-profile-page .profile-summary .profile-avatar{grid-column:1;grid-row:1 / span 2;width:58px;height:58px;margin-top:-20px;border-radius:17px;font-size:16px}
+  .provider-profile-page .profile-summary .profile-name{grid-column:2;grid-row:1;min-width:0;align-self:end;padding-top:7px}
+  .provider-profile-page .profile-summary .profile-provider-category{display:inline-block;max-width:100%;overflow:hidden;margin:0 0 2px;padding:2px 7px;border:1px solid #e2ece4;border-radius:999px;background:#f4f8f4;color:#397758;font-size:8px;font-weight:750;text-overflow:ellipsis;white-space:nowrap}
+  .provider-profile-page .profile-summary .profile-name h1{overflow:hidden;font-size:17px;line-height:1.18;text-overflow:ellipsis;white-space:nowrap}
+  .provider-profile-page .profile-summary .profile-name p{margin-top:2px;font-size:9px;line-height:1.35}
+  .provider-profile-page .profile-summary .profile-verified{grid-column:2;grid-row:2;justify-self:start;align-self:start;margin:0;padding:3px 7px;font-size:8px}
+  .provider-profile-page .profile-summary .profile-book-top{grid-column:3;grid-row:1 / span 2;justify-self:end;align-self:center;min-height:40px;margin:0;padding:0 14px;font-size:10px}
+}
+@media(max-width:360px){
+  .provider-profile-page .profile-summary{grid-template-columns:52px minmax(0,1fr);gap:5px 9px}
+  .provider-profile-page .profile-summary .profile-avatar{width:52px;height:52px}
+  .provider-profile-page .profile-summary .profile-book-top{grid-column:2;grid-row:3;justify-self:start;min-height:38px;margin-top:3px}
+}

@@ -292,9 +292,8 @@
     const facts = document.querySelectorAll('.profile-facts span');
     facts[0].innerHTML = `⌖ <strong>${esc(profile.service_area || 'Service area not listed')}</strong>`;
     facts[1].innerHTML = `◷ <strong>${esc(profile.experience_years || 0)} years experience</strong>`;
-    facts[2].innerHTML = `✓ <strong>${profile.verification_status === 'verified' ? 'Identity verified' : 'Verification pending'}</strong>`;
     const serviceList = document.querySelector('.profile-services ul');
-    serviceList.innerHTML = (profile.services || []).map((service) => `<li><strong>${esc(service.service_name)}</strong> · ${esc(formatRate(service.rate, service.rate_type))}</li>`).join('') || '<li>No services have been added yet.</li>';
+    serviceList.innerHTML = (profile.services || []).map((service) => `<li><strong>${esc(service.service_name)}</strong><span>${esc(formatRate(service.rate, service.rate_type))}</span></li>`).join('') || '<li>No services have been added yet.</li>';
     const bookingLink = document.querySelector('.profile-book-top');
     if (bookingLink) bookingLink.href = `book-service.html?provider_id=${profile.id}`;
     if (profile.profile_image_path) {
