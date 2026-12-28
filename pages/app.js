@@ -537,6 +537,7 @@
           </div>
           <div class="provider-request-side">
             <span class="admin-status-pill status-${esc(booking.status)}">${esc(booking.status.replaceAll('_', ' '))}</span>
+            <span class="provider-request-list-cost"><small>Service total</small><strong>${esc(booking.agreed_rate === null || booking.agreed_rate === undefined ? 'To be confirmed' : formatRate(booking.agreed_rate, 'fixed'))}</strong></span>
             <a class="showcase-action" href="provider-request-view.html?id=${encodeURIComponent(booking.id)}">View</a>
           </div>
         </article>`).join('') : `<p class="api-empty">${selectedStatus === 'all' ? 'No service requests have arrived yet. New customer requests will appear here.' : `There are no ${esc(selectedStatus.replaceAll('_', ' '))} requests.`}</p>`;
@@ -571,7 +572,7 @@
     const statusActions = booking.status === 'requested'
       ? '<div class="provider-request-actions"><button class="showcase-submit" type="button" data-request-status="accepted">Approve request</button><button class="provider-decline-button" type="button" data-request-status="declined">Decline request</button></div>'
       : '<p class="provider-request-response-note">You have already responded to this request.</p>';
-    host.innerHTML = `<header class="provider-request-detail-heading"><div class="provider-request-title-group"><span class="provider-request-title-mark" aria-hidden="true">SR</span><div><p class="categories-eyebrow">SERVICE REQUEST · ${esc(booking.booking_code)}</p><h1>${esc(booking.service_name)}</h1><p class="provider-request-title-subtitle">Requested by ${esc(booking.customer_name)}</p></div></div><span class="admin-status-pill status-${esc(booking.status)}">${esc(booking.status.replaceAll('_', ' '))}</span></header><div class="provider-request-detail-layout"><div class="provider-request-detail-main"><section class="provider-request-info-card"><p class="categories-eyebrow">SERVICE DETAILS</p><h2>What the customer needs</h2><dl class="provider-request-facts">${requestFact('Service', booking.service_name)}${requestFact('Category', booking.category_name)}${requestFact('Agreed price', booking.agreed_rate === null ? 'Price to be agreed' : formatRate(booking.agreed_rate, 'fixed'))}${requestFact('Assigned provider', booking.provider_name)}</dl></section><section class="provider-request-info-card provider-request-description-card"><p class="categories-eyebrow">CUSTOMER NOTES</p><h2>Request information</h2><p>${esc(booking.problem_description || 'The customer did not add extra details.')}</p><div class="provider-request-attachment"><span>Attachment</span><strong>${photoField}</strong></div>${booking.provider_note ? `<div class="provider-request-provider-note"><span>Your response note</span><p>${esc(booking.provider_note)}</p></div>` : ''}</section></div><aside class="provider-request-detail-aside"><section class="provider-request-info-card"><p class="categories-eyebrow">CUSTOMER</p><h2>${esc(booking.customer_name)}</h2><dl class="provider-request-facts provider-request-facts-stack">${requestFact('Phone number', booking.customer_phone)}${requestFact('Service address', booking.service_address)}</dl></section><section class="provider-request-info-card"><p class="categories-eyebrow">SCHEDULE</p><h2>Appointment details</h2><dl class="provider-request-facts provider-request-facts-stack">${requestFact('Requested date and time', formatDateTime(booking.preferred_at))}${requestFact('Request received', formatDateTime(booking.created_at))}</dl></section><section class="provider-request-response-card"><p class="categories-eyebrow">YOUR RESPONSE</p><h2>${booking.status === 'requested' ? 'Choose what happens next' : `Request ${esc(booking.status.replaceAll('_', ' '))}`}</h2>${statusActions}</section></aside></div>`;
+    host.innerHTML = `<header class="provider-request-detail-heading"><div class="provider-request-title-group"><span class="provider-request-title-mark" aria-hidden="true">SR</span><div><p class="categories-eyebrow">SERVICE REQUEST · ${esc(booking.booking_code)}</p><h1>${esc(booking.service_name)}</h1><p class="provider-request-title-subtitle">Requested by ${esc(booking.customer_name)}</p></div></div><span class="admin-status-pill status-${esc(booking.status)}">${esc(booking.status.replaceAll('_', ' '))}</span></header><div class="provider-request-detail-layout"><div class="provider-request-detail-main"><section class="provider-request-cost-highlight"><div><p class="categories-eyebrow">SERVICE TOTAL</p><span>Current amount for this booking</span></div><strong>${esc(booking.agreed_rate === null || booking.agreed_rate === undefined ? 'To be confirmed' : formatRate(booking.agreed_rate, 'fixed'))}</strong></section><section class="provider-request-info-card"><p class="categories-eyebrow">SERVICE DETAILS</p><h2>What the customer needs</h2><dl class="provider-request-facts">${requestFact('Service', booking.service_name)}${requestFact('Category', booking.category_name)}${requestFact('Assigned provider', booking.provider_name)}</dl></section><section class="provider-request-info-card provider-request-description-card"><p class="categories-eyebrow">CUSTOMER NOTES</p><h2>Request information</h2><p>${esc(booking.problem_description || 'The customer did not add extra details.')}</p><div class="provider-request-attachment"><span>Attachment</span><strong>${photoField}</strong></div>${booking.provider_note ? `<div class="provider-request-provider-note"><span>Your response note</span><p>${esc(booking.provider_note)}</p></div>` : ''}</section></div><aside class="provider-request-detail-aside"><section class="provider-request-info-card"><p class="categories-eyebrow">CUSTOMER</p><h2>${esc(booking.customer_name)}</h2><dl class="provider-request-facts provider-request-facts-stack">${requestFact('Phone number', booking.customer_phone)}${requestFact('Service address', booking.service_address)}</dl></section><section class="provider-request-info-card"><p class="categories-eyebrow">SCHEDULE</p><h2>Appointment details</h2><dl class="provider-request-facts provider-request-facts-stack">${requestFact('Requested date and time', formatDateTime(booking.preferred_at))}${requestFact('Request received', formatDateTime(booking.created_at))}</dl></section><section class="provider-request-response-card"><p class="categories-eyebrow">YOUR RESPONSE</p><h2>${booking.status === 'requested' ? 'Choose what happens next' : `Request ${esc(booking.status.replaceAll('_', ' '))}`}</h2>${statusActions}</section></aside></div>`;
     host.onclick = async (event) => {
       const photoLink = event.target.closest('[data-request-photo]');
       if (photoLink) {
@@ -821,7 +822,7 @@
   }
 
   async function loadGoogleSignIn() {
-    const button = document.querySelector('#google-signin-button');
+    const button = document.querySelector('#customer-google-signin-button');
     const status = document.querySelector('#google-signin-message');
     if (!button) return;
     try {
@@ -831,19 +832,18 @@
         return;
       }
       await loadGoogleIdentityScript();
-      const nonceBytes = crypto.getRandomValues(new Uint8Array(32));
-      const nonce = btoa(String.fromCharCode(...nonceBytes)).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
-      window.google.accounts.id.initialize({
+      const googleTokenClient = window.google.accounts.oauth2.initTokenClient({
         client_id: config.client_id,
-        nonce,
+        scope: 'openid email profile',
+        prompt: 'select_account',
         callback: async (response) => {
-          if (!response.credential) {
+          if (!response.access_token) {
             message(status, 'Google could not complete sign-in. Please try again.', 'error');
+            resetGoogleSignInButton(button);
             return;
           }
-          button.setAttribute('aria-busy', 'true');
           try {
-            const result = (await request('auth/google', { method: 'POST', auth: false, body: { credential: response.credential, nonce } })).data;
+            const result = (await request('auth/google', { method: 'POST', auth: false, body: { access_token: response.access_token } })).data;
             sessionStorage.setItem(tokenKey, result.token);
             sessionStorage.setItem('assonora_user_role', 'customer');
             sessionStorage.setItem('assonora_customer_name', result.user.full_name || 'Customer');
@@ -851,21 +851,37 @@
             window.location.href = customerRedirect();
           } catch (error) {
             message(status, error.message, 'error');
+            resetGoogleSignInButton(button);
           } finally {
-            button.removeAttribute('aria-busy');
+            if (button.isConnected) resetGoogleSignInButton(button);
           }
         },
+        error_callback: (error) => {
+          const detail = error?.type === 'popup_failed_to_open'
+            ? 'Your browser blocked the Google window. Allow pop-ups for this page, then try again.'
+            : 'Google sign-in was closed before it finished. Please try again.';
+          message(status, detail, 'error');
+          resetGoogleSignInButton(button);
+        },
       });
-      const availableWidth = Math.floor(button.getBoundingClientRect().width || 280);
-      button.style.setProperty('--google-button-scale', String(Math.min(1, availableWidth / 400)));
-      window.google.accounts.id.renderButton(button, {
-        type: 'standard', theme: 'outline', size: 'large',
-        text: 'continue_with',
-        shape: 'rectangular', width: 400, logo_alignment: 'left',
+      button.disabled = false;
+      button.addEventListener('click', () => {
+        if (button.disabled) return;
+        status.textContent = '';
+        button.disabled = true;
+        button.setAttribute('aria-busy', 'true');
+        button.querySelector('.customer-google-button-label').textContent = 'Opening Google…';
+        googleTokenClient.requestAccessToken({ prompt: 'select_account' });
       });
     } catch {
       status.textContent = 'Google sign-in could not load. Please try again in a moment.';
     }
+  }
+
+  function resetGoogleSignInButton(button) {
+    button.disabled = false;
+    button.removeAttribute('aria-busy');
+    button.querySelector('.customer-google-button-label').textContent = 'Continue with Google';
   }
 
   function loadGoogleIdentityScript() {
@@ -954,16 +970,61 @@
   }
   async function loadCustomerDashboard() {
     if (!await requireRole('customer')) return;
-    const data = (await request('dashboard')).data;
+    const [dashboardResult, bookingsResult] = await Promise.all([
+      request('dashboard'),
+      request('bookings', { query: { per_page: 200 } }),
+    ]);
+    const data = dashboardResult.data;
+    const bookings = bookingsResult.data || [];
     const cards = document.querySelectorAll('.metric-card>strong');
     [data.summary.total_bookings, data.summary.active_bookings, data.summary.completed_bookings].forEach((value, index) => { if (cards[index]) cards[index].textContent = value ?? 0; });
     const list = document.querySelector('.customer-bookings');
     if (!list) return;
-    list.innerHTML = data.recent_bookings.length ? data.recent_bookings.map((booking) => `<article class="admin-provider-row"><div><strong>${esc(booking.service_name)} · ${esc(booking.provider_name)}</strong><small>${esc(booking.booking_code)} · ${esc(formatDateTime(booking.preferred_at))} · ${esc(booking.status.replaceAll('_', ' '))}</small></div>${booking.status === 'completed' ? `<button class="tiny-button accept" data-review="${booking.id}">Leave a review</button>` : ''}</article>`).join('') : '<p class="api-empty">No bookings yet. Browse services to get started.</p>';
+    const count = document.querySelector('.customer-bookings-count');
+    const filter = document.querySelector('#customer-booking-filter');
+    const allowedStatuses = new Set(['all', 'active', 'requested', 'accepted', 'on_the_way', 'in_progress', 'completed', 'declined', 'cancelled']);
+    const query = new URLSearchParams(window.location.search);
+    const initialStatus = allowedStatuses.has(query.get('booking_status')) ? query.get('booking_status') : 'all';
+    if (filter) filter.value = initialStatus;
+    const activeStatuses = new Set(['requested', 'accepted', 'on_the_way', 'in_progress']);
+    const renderBookings = () => {
+      const selected = filter?.value || 'all';
+      const visible = bookings.filter((booking) => selected === 'all'
+        || (selected === 'active' ? activeStatuses.has(booking.status) : booking.status === selected));
+      if (count) count.textContent = selected === 'all' ? `${bookings.length} booking${bookings.length === 1 ? '' : 's'}` : `${visible.length} ${selected === 'active' ? 'active ' : ''}booking${visible.length === 1 ? '' : 's'}`;
+      list.innerHTML = visible.length ? visible.map((booking) => `<article class="customer-booking-row">
+        <div class="customer-booking-main"><p class="categories-eyebrow">${esc(booking.booking_code)}</p><h3>${esc(booking.service_name)}</h3><p class="customer-booking-provider">${esc(booking.provider_name)}</p><p class="customer-booking-meta">${esc(formatDateTime(booking.preferred_at))}</p></div>
+        <div class="customer-booking-cost"><span>Service total</span><strong>${esc(booking.agreed_rate === null || booking.agreed_rate === undefined ? 'To be confirmed' : formatRate(booking.agreed_rate, 'fixed'))}</strong></div>
+        <div class="customer-booking-actions"><span class="admin-status-pill status-${esc(booking.status)}">${esc(booking.status.replaceAll('_', ' '))}</span><a class="showcase-action" href="customer-booking-view.html?id=${encodeURIComponent(booking.id)}">View details</a>${booking.status === 'completed' ? `<button class="tiny-button accept" data-review="${booking.id}">Leave a review</button>` : ''}</div>
+      </article>`).join('') : '<p class="api-empty">No bookings match this filter. Try another status or browse services to book one.</p>';
+    };
+    renderBookings();
+    filter?.addEventListener('change', () => {
+      const nextQuery = new URLSearchParams(window.location.search);
+      if (filter.value === 'all') nextQuery.delete('booking_status');
+      else nextQuery.set('booking_status', filter.value);
+      const queryString = nextQuery.toString();
+      window.history.replaceState(null, '', `${window.location.pathname}${queryString ? `?${queryString}` : ''}`);
+      document.querySelectorAll('[data-booking-filter-link]').forEach((link) => {
+        link.classList.toggle('is-selected', link.dataset.bookingFilterLink === filter.value);
+      });
+      renderBookings();
+    });
+    document.querySelectorAll('[data-booking-filter-link]').forEach((link) => {
+      link.classList.toggle('is-selected', link.dataset.bookingFilterLink === initialStatus);
+      link.addEventListener('click', (event) => {
+        event.preventDefault();
+        if (filter) {
+          filter.value = link.dataset.bookingFilterLink;
+          filter.dispatchEvent(new Event('change'));
+        }
+      });
+    });
     list.onclick = async (event) => {
       const button = event.target.closest('[data-review]');
       if (!button) return;
-      const row = button.closest('.admin-provider-row');
+      const row = button.closest('.customer-booking-row');
+      if (!row) return;
       if (row.querySelector('form')) return;
       row.insertAdjacentHTML('beforeend', `<form class="inline-review-form"><label>Rating <select name="rating"><option value="5">5 stars</option><option value="4">4 stars</option><option value="3">3 stars</option><option value="2">2 stars</option><option value="1">1 star</option></select></label><input name="review_text" maxlength="1000" placeholder="Share a short review"><button class="tiny-button accept">Submit</button></form>`);
       row.querySelector('.inline-review-form').addEventListener('submit', async (submitEvent) => {
@@ -972,6 +1033,65 @@
         try { await request('reviews', { method: 'POST', body: { booking_id: Number(button.dataset.review), rating: Number(form.rating.value), review_text: form.review_text.value } }); form.replaceWith(document.createTextNode('Thank you for your review.')); }
         catch (error) { message(row, error.message, 'error'); }
       });
+    };
+    await showNotifications();
+  }
+
+  async function loadCustomerBookingView() {
+    if (!await requireRole('customer')) return;
+    const host = document.querySelector('.customer-booking-detail');
+    const id = new URLSearchParams(window.location.search).get('id');
+    if (!host || !id || !/^\d+$/.test(id)) throw new Error('This booking could not be found.');
+    const booking = (await request(`bookings/${encodeURIComponent(id)}`)).data;
+    const statusSteps = [
+      ['requested', 'Request sent'],
+      ['accepted', 'Provider approved'],
+      ['on_the_way', 'Provider on the way'],
+      ['in_progress', 'Work in progress'],
+      ['completed', 'Completed'],
+    ];
+    const statusIndex = statusSteps.findIndex(([status]) => status === booking.status);
+    const finalStatuses = new Set(['declined', 'cancelled']);
+    const statusLabel = (booking.status || 'requested').replaceAll('_', ' ');
+    const detail = (label, value) => `<div><dt>${esc(label)}</dt><dd>${esc(value || 'Not provided')}</dd></div>`;
+    const currentTotal = booking.agreed_rate === null || booking.agreed_rate === undefined
+      ? 'To be confirmed by the provider'
+      : formatRate(booking.agreed_rate, 'fixed');
+    const attachment = booking.customer_photo_path
+      ? `<div><dt>Attached photo</dt><dd><a href="${esc(booking.customer_photo_path)}" data-customer-booking-photo>View attached photo</a></dd></div>`
+      : detail('Attached photo', 'None');
+    host.innerHTML = `<header class="customer-booking-detail-heading"><div><p class="categories-eyebrow">BOOKING ${esc(booking.booking_code)}</p><h1>${esc(booking.service_name)}</h1><p>Provider: <strong>${esc(booking.provider_name)}</strong></p></div><span class="admin-status-pill status-${esc(booking.status)}">${esc(statusLabel)}</span></header>
+      <section class="customer-booking-total"><div><p class="categories-eyebrow">SERVICE TOTAL</p><strong>${esc(currentTotal)}</strong><span>Current amount for this booking</span></div></section>
+      ${finalStatuses.has(booking.status) ? `<section class="customer-booking-status-final"><strong>This booking was ${esc(statusLabel)}.</strong></section>` : `<section class="customer-booking-progress"><p class="categories-eyebrow">BOOKING PROGRESS</p><ol>${statusSteps.map(([status, label], index) => `<li class="${index <= statusIndex ? 'is-complete' : ''} ${status === booking.status ? 'is-current' : ''}"><span>${index < statusIndex ? '✓' : index + 1}</span><strong>${label}</strong></li>`).join('')}</ol></section>`}
+      <div class="customer-booking-detail-grid"><section class="customer-booking-detail-card"><p class="categories-eyebrow">SERVICE INFORMATION</p><h2>What you requested</h2><dl>${detail('Service', booking.service_name)}${detail('Category', booking.category_name)}${detail('Your notes', booking.problem_description)}${detail('Service address', booking.service_address)}${detail('Appointment', formatDateTime(booking.preferred_at))}${detail('Requested on', formatDateTime(booking.created_at))}${attachment}</dl></section><section class="customer-booking-detail-card"><p class="categories-eyebrow">PROVIDER</p><h2>${esc(booking.provider_name)}</h2><dl>${detail('Phone number', booking.provider_phone)}${detail('Provider update', booking.provider_note)}</dl></section></div>
+      <footer class="customer-booking-detail-actions"><a class="showcase-action" href="customer-dashboard.html">Back to my bookings</a>${['requested', 'accepted'].includes(booking.status) ? `<button class="customer-cancel-booking" type="button" data-cancel-booking="${esc(id)}">Cancel booking</button>` : ''}</footer>`;
+    host.onclick = async (event) => {
+      const photoLink = event.target.closest('[data-customer-booking-photo]');
+      if (photoLink) {
+        event.preventDefault();
+        const previewWindow = window.open('', '_blank');
+        try {
+          const response = await fetch(photoLink.href, { headers: { Authorization: `Bearer ${token()}` } });
+          if (!response.ok) throw new Error('The attached photo could not be opened.');
+          const previewUrl = URL.createObjectURL(await response.blob());
+          if (previewWindow) previewWindow.location.href = previewUrl;
+          else window.location.href = previewUrl;
+        } catch (error) {
+          previewWindow?.close();
+          message(host, error.message, 'error');
+        }
+        return;
+      }
+      const button = event.target.closest('[data-cancel-booking]');
+      if (!button || !window.confirm('Cancel this booking?')) return;
+      button.disabled = true;
+      try {
+        await request(`bookings/${encodeURIComponent(id)}`, { method: 'PATCH', body: { status: 'cancelled' } });
+        await loadCustomerBookingView();
+      } catch (error) {
+        message(host, error.message, 'error');
+        button.disabled = false;
+      }
     };
     await showNotifications();
   }
@@ -992,7 +1112,7 @@
     }
   }
   async function syncCustomerHeader() {
-    const customerPages = new Set(['homepage.html', 'categories.html', 'providers.html', 'provider-profile.html', 'services.html', 'book-service.html', 'customer-dashboard.html', 'customer-activity.html', 'login.html', 'report-problem.html', 'track-complaint.html', 'mobile-view.html']);
+    const customerPages = new Set(['homepage.html', 'categories.html', 'providers.html', 'provider-profile.html', 'services.html', 'book-service.html', 'customer-dashboard.html', 'customer-booking-view.html', 'customer-activity.html', 'login.html', 'report-problem.html', 'track-complaint.html', 'mobile-view.html']);
     const currentPage = window.location.pathname.split('/').pop();
     const header = document.querySelector('.categories-header');
     if (!header || !customerPages.has(currentPage)) return;
@@ -1211,6 +1331,7 @@
     'staff-login.html': loadStaffLogin,
     'provider-create.html': loadProviderCreate,
     'customer-dashboard.html': loadCustomerDashboard,
+    'customer-booking-view.html': loadCustomerBookingView,
     'customer-activity.html': loadCustomerActivity,
     'provider-settings.html': loadProviderProfileEditor,
     'provider-account-security.html': loadProviderAccountSecurity,

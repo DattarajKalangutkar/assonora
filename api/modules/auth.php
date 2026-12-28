@@ -12,9 +12,8 @@ function auth_handle(string $action, string $method): never
             api_error(503, 'Google sign-in is not configured yet.', 'google_sign_in_unavailable');
         }
         $input = api_json_input();
-        $credential = api_text($input, 'credential', 10000, true);
-        $nonce = api_text($input, 'nonce', 128, true);
-        $claims = auth_verify_google_credential((string)$credential, (string)$nonce);
+        $accessToken = api_text($input, 'access_token', 4096, true);
+        $claims = auth_verify_google_access_token((string)$accessToken);
         $email = strtolower((string)$claims['email']);
         $subject = (string)$claims['sub'];
         $ip = api_client_ip();
@@ -211,55 +210,63 @@ function auth_normalize_phone(string $phone): string
     return preg_replace('/[\s().-]/', '', trim($phone)) ?? '';
 }
 
-function auth_verify_google_credential(string $credential, string $expectedNonce): array
+function auth_verify_google_access_token(string $accessToken): array
 {
-    $parts = explode('.', $credential);
-    if (count($parts) !== 3) {
+    if ($accessToken === '' || strlen($accessToken) > 4096) {
         api_error(401, 'Google could not verify this sign-in. Please try again.', 'invalid_google_credential');
     }
-    $header = json_decode(auth_base64url_decode($parts[0]), true);
-    $claims = json_decode(auth_base64url_decode($parts[1]), true);
-    $signature = auth_base64url_decode($parts[2]);
-    if (!is_array($header) || !is_array($claims) || ($header['alg'] ?? '') !== 'RS256' || !is_string($header['kid'] ?? null) || $signature === '') {
+    $tokenInfo = auth_google_request_json(
+        'https://oauth2.googleapis.com/tokeninfo',
+        'POST',
+        ['Content-Type: application/x-www-form-urlencoded'],
+        http_build_query(['access_token' => $accessToken], '', '&', PHP_QUERY_RFC3986)
+    );
+    $audience = (string)($tokenInfo['aud'] ?? $tokenInfo['audience'] ?? '');
+    $expiresIn = (int)($tokenInfo['expires_in'] ?? 0);
+    $scopes = preg_split('/\s+/', trim((string)($tokenInfo['scope'] ?? ''))) ?: [];
+    $hasEmailScope = in_array('email', $scopes, true) || in_array('https://www.googleapis.com/auth/userinfo.email', $scopes, true);
+    $hasProfileScope = in_array('profile', $scopes, true) || in_array('https://www.googleapis.com/auth/userinfo.profile', $scopes, true);
+    if (!hash_equals(ASSONORA_GOOGLE_CLIENT_ID, $audience)
+        || $expiresIn <= 0
+        || !in_array('openid', $scopes, true)
+        || !$hasEmailScope
+        || !$hasProfileScope) {
         api_error(401, 'Google could not verify this sign-in. Please try again.', 'invalid_google_credential');
     }
-    $certificates = auth_google_certificates();
-    $certificate = $certificates[$header['kid']] ?? null;
-    if (!is_string($certificate) || openssl_verify($parts[0] . '.' . $parts[1], $signature, $certificate, OPENSSL_ALGO_SHA256) !== 1) {
-        api_error(401, 'Google could not verify this sign-in. Please try again.', 'invalid_google_credential');
-    }
-    $issuer = $claims['iss'] ?? '';
-    $audience = $claims['aud'] ?? '';
-    $expiresAt = (int)($claims['exp'] ?? 0);
-    $issuedAt = (int)($claims['iat'] ?? 0);
+
+    $claims = auth_google_request_json(
+        'https://openidconnect.googleapis.com/v1/userinfo',
+        'GET',
+        ['Authorization: Bearer ' . $accessToken]
+    );
     $email = strtolower((string)($claims['email'] ?? ''));
     $verifiedEmail = ($claims['email_verified'] ?? false) === true || ($claims['email_verified'] ?? '') === 'true';
-    if (!in_array($issuer, ['accounts.google.com', 'https://accounts.google.com'], true)
-        || !is_string($audience) || !hash_equals(ASSONORA_GOOGLE_CLIENT_ID, $audience)
-        || $expiresAt <= time() || $issuedAt > time() + 60 || $issuedAt < time() - 86400
-        || !hash_equals($expectedNonce, (string)($claims['nonce'] ?? ''))
-        || !$verifiedEmail || !filter_var($email, FILTER_VALIDATE_EMAIL) || !is_string($claims['sub'] ?? null) || $claims['sub'] === '') {
+    if (!$verifiedEmail || !filter_var($email, FILTER_VALIDATE_EMAIL) || !is_string($claims['sub'] ?? null) || $claims['sub'] === '') {
         api_error(401, 'Google could not verify this sign-in. Please try again.', 'invalid_google_credential');
     }
+    $claims['email'] = $email;
+    $claims['hd'] = (string)($tokenInfo['hd'] ?? '');
     return $claims;
 }
 
-function auth_google_certificates(): array
+function auth_google_request_json(string $url, string $method, array $headers, string $body = ''): array
 {
     $context = stream_context_create([
-        'http' => ['timeout' => 5, 'header' => "Accept: application/json\r\n"],
+        'http' => [
+            'method' => $method,
+            'timeout' => 8,
+            'ignore_errors' => true,
+            'header' => "Accept: application/json\r\n" . implode("\r\n", $headers),
+            'content' => $body,
+        ],
         'ssl' => ['verify_peer' => true, 'verify_peer_name' => true],
     ]);
-    $response = @file_get_contents('https://www.googleapis.com/oauth2/v1/certs', false, $context);
-    $certificates = is_string($response) ? json_decode($response, true) : null;
-    if (!is_array($certificates) || $certificates === []) {
+    $response = @file_get_contents($url, false, $context);
+    $result = is_string($response) ? json_decode($response, true) : null;
+    $responseHeaders = $http_response_header ?? [];
+    $statusLine = (string)($responseHeaders[0] ?? '');
+    if (!is_array($result) || !str_contains($statusLine, ' 200 ')) {
         api_error(503, 'Google sign-in is temporarily unavailable. Please try again.', 'google_verification_unavailable');
     }
-    return $certificates;
-}
-
-function auth_base64url_decode(string $value): string
-{
-    $decoded = base64_decode(strtr($value, '-_', '+/') . str_repeat('=', (4 - strlen($value) % 4) % 4), true);
-    return is_string($decoded) ? $decoded : '';
+    return $result;
 }
