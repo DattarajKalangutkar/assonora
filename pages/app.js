@@ -1031,9 +1031,9 @@
         || (selected === 'active' ? activeStatuses.has(booking.status) : booking.status === selected));
       if (count) count.textContent = selected === 'all' ? `${bookings.length} booking${bookings.length === 1 ? '' : 's'}` : `${visible.length} ${selected === 'active' ? 'active ' : ''}booking${visible.length === 1 ? '' : 's'}`;
       list.innerHTML = visible.length ? visible.map((booking) => `<article class="customer-booking-row">
-        <div class="customer-booking-main"><p class="categories-eyebrow">${esc(booking.booking_code)}</p><h3>${esc(booking.service_name)}</h3><p class="customer-booking-provider">${esc(booking.provider_name)}</p><p class="customer-booking-meta">${esc(formatDateTime(booking.preferred_at))}</p></div>
+        <div class="customer-booking-main"><p class="categories-eyebrow">${esc(booking.booking_code)}</p><h3>${esc(booking.provider_name)} - ${esc(formatDateTime(booking.preferred_at))}</h3><p class="customer-booking-service">${esc(booking.service_name)}</p></div>
         <div class="customer-booking-cost"><span>Service total</span><strong>${esc(bookingTotalLabel(booking))}</strong></div>
-        <div class="customer-booking-actions"><span class="admin-status-pill status-${esc(booking.status)}">${esc(booking.status.replaceAll('_', ' '))}</span><a class="showcase-action" href="customer-booking-view.html?id=${encodeURIComponent(booking.id)}">View details</a>${booking.status === 'completed' ? `<button class="tiny-button accept" data-review="${booking.id}">Leave a review</button>` : ''}</div>
+        <div class="customer-booking-actions"><span class="admin-status-pill customer-booking-status status-${esc(booking.status)}">${esc(booking.status.replaceAll('_', ' '))}</span><a class="showcase-action" href="customer-booking-view.html?id=${encodeURIComponent(booking.id)}">View details</a>${booking.status === 'completed' ? `<button class="tiny-button accept" data-review="${booking.id}">Leave a review</button>` : ''}</div>
       </article>`).join('') : '<p class="api-empty">No bookings match this filter. Try another status or browse services to book one.</p>';
     };
     renderBookings();
