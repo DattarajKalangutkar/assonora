@@ -13,7 +13,7 @@ define('API_DB_PASSWORD', getenv('ASSONORA_DB_PASSWORD') ?: (is_array($databaseP
 define('API_DB_PORT', max(1, min(65535, (int)(getenv('ASSONORA_DB_PORT') ?: (is_array($databaseParts) ? ($databaseParts['port'] ?? 3306) : 3306)))));
 $allowedOrigins = getenv('ASSONORA_ALLOWED_ORIGINS') ?: 'http://localhost,http://127.0.0.1,https://assonora.ethiodeploy.app';
 define('API_ALLOWED_ORIGINS', array_values(array_filter(array_map('trim', explode(',', $allowedOrigins)))));
-define('ASSONORA_GOOGLE_CLIENT_ID', trim((string)(getenv('ASSONORA_GOOGLE_CLIENT_ID') ?: '')));
+define('ASSONORA_GOOGLE_CLIENT_ID', trim((string)(getenv('ASSONORA_GOOGLE_CLIENT_ID') ?: '673536499018-2ba6hr8e5uhv7gbhuarcib7b0ltje4vs.apps.googleusercontent.com')));
 define('API_TOKEN_TTL_SECONDS', max(600, (int)(getenv('ASSONORA_TOKEN_TTL_SECONDS') ?: 28800)));
 define('API_MAX_JSON_BYTES', 1048576);
 define('API_UPLOAD_MAX_BYTES', 5242880);
