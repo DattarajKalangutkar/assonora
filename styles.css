@@ -212,3 +212,6 @@ nav{display:flex;gap:22px;align-items:center;flex-wrap:wrap;font-weight:700}nav 
 
 /* Keep Google's embedded sign-in control fully visible on narrow auth cards. */
 .auth-panel{overflow:visible}.google-signin-block{width:100%;justify-items:stretch;overflow:visible}.google-signin-block #google-signin-button{display:flex;width:100%;min-height:48px;align-items:center;overflow:visible}.google-signin-block #google-signin-button>div{max-width:100%;overflow:visible}.google-signin-block #google-signin-button iframe{display:block;max-width:100%;min-height:44px}
+
+/* Keep the Google iframe above nearby auth content after it finishes loading. */
+.google-signin-block{position:relative;z-index:3;display:block;overflow:visible}.google-signin-block #google-signin-button{position:relative;z-index:4;display:block;height:48px;min-height:48px;overflow:visible}.google-signin-block #google-signin-button>div{position:relative;z-index:4;height:48px!important;overflow:visible}.google-signin-block #google-signin-button iframe{position:relative;z-index:4;display:block;height:48px!important;max-width:100%;overflow:visible}.auth-divider{position:relative;z-index:1}

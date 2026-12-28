@@ -5,7 +5,6 @@ declare(strict_types=1);
 $databaseUrl = getenv('DATABASE_URL');
 $databaseParts = is_string($databaseUrl) && $databaseUrl !== '' ? parse_url($databaseUrl) : false;
 $databasePath = is_array($databaseParts) ? ltrim((string)($databaseParts['path'] ?? ''), '/') : '';
-
 define('API_DB_HOST', getenv('ASSONORA_DB_HOST') ?: (is_array($databaseParts) ? (string)($databaseParts['host'] ?? 'localhost') : 'localhost'));
 define('API_DB_NAME', getenv('ASSONORA_DB_NAME') ?: ($databasePath !== '' ? rawurldecode($databasePath) : 'assonora'));
 define('API_DB_USER', getenv('ASSONORA_DB_USER') ?: (is_array($databaseParts) && isset($databaseParts['user']) ? rawurldecode($databaseParts['user']) : 'root'));

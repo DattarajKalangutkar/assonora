@@ -710,10 +710,11 @@
           }
         },
       });
+      const availableWidth = Math.floor(button.getBoundingClientRect().width || 280);
       window.google.accounts.id.renderButton(button, {
         type: 'standard', theme: 'outline', size: 'large',
         text: window.location.pathname.endsWith('/register.html') ? 'signup_with' : 'continue_with',
-        shape: 'rectangular', width: 280, logo_alignment: 'left',
+        shape: 'rectangular', width: Math.max(200, Math.min(320, availableWidth)), logo_alignment: 'left',
       });
     } catch {
       status.textContent = 'Google sign-in could not load. Please try again in a moment.';
