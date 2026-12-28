@@ -17,3 +17,4 @@ define('API_TOKEN_TTL_SECONDS', max(600, (int)(getenv('ASSONORA_TOKEN_TTL_SECOND
 define('API_MAX_JSON_BYTES', 1048576);
 define('API_UPLOAD_MAX_BYTES', 5242880);
 define('API_UPLOAD_DIRECTORY', __DIR__ . '/../storage/uploads');
+
