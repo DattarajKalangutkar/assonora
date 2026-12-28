@@ -284,7 +284,6 @@
     document.querySelector('.profile-name h1').textContent = name;
     document.querySelector('.profile-current-name').textContent = name;
     document.querySelector('.profile-provider-category').textContent = providerCategories.join(' · ') || profile.provider_category_name || 'Local provider';
-    document.querySelector('.profile-details').textContent = `${profile.experience_years || 0} years experience`;
     document.querySelector('.profile-name .showcase-rating').innerHTML = `★ ${esc(profile.rating ?? 0)} <span>(${esc(profile.review_count ?? reviews.length)} reviews)</span>`;
     document.querySelector('.profile-rating').textContent = `★ ${esc(profile.rating ?? 0)}`;
     document.querySelector('.review-count').textContent = `(${esc(profile.review_count ?? reviews.length)})`;
