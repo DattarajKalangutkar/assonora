@@ -618,33 +618,12 @@
     if (!id || !/^\d+$/.test(id)) throw new Error('This service request could not be found.');
     const booking = (await request(`bookings/${encodeURIComponent(id)}`)).data;
     const requestFact = (label, value) => `<div><dt>${esc(label)}</dt><dd>${esc(value || 'Not provided')}</dd></div>`;
-    const photoField = booking.customer_photo_path
-      ? `<a href="${esc(booking.customer_photo_path)}" data-request-photo>View attached photo</a>`
-      : 'No photo attached';
-    const statusActions = booking.status === 'requested'
-      ? '<div class="provider-request-actions"><button class="showcase-submit" type="button" data-request-status="accepted">Approve request</button><button class="provider-decline-button" type="button" data-request-status="declined">Decline request</button></div>'
-      : '<p class="provider-request-response-note">You have already responded to this request.</p>';
-    host.innerHTML = `<header class="provider-request-detail-heading"><div class="provider-request-title-group"><span class="provider-request-title-mark" aria-hidden="true">SR</span><div><p class="categories-eyebrow">SERVICE REQUEST · ${esc(booking.booking_code)}</p><h1>${esc(booking.service_name)}</h1><p class="provider-request-title-subtitle">Requested by ${esc(booking.customer_name)}</p></div></div><span class="admin-status-pill status-${esc(booking.status)}">${esc(booking.status.replaceAll('_', ' '))}</span></header><div class="provider-request-detail-layout"><div class="provider-request-detail-main"><section class="provider-request-cost-highlight"><div><p class="categories-eyebrow">SERVICE TOTAL</p><span>Combined amount for selected services</span></div><strong>${esc(bookingTotalLabel(booking))}</strong></section><section class="provider-request-info-card"><p class="categories-eyebrow">SERVICE DETAILS</p><h2>What the customer needs</h2><dl class="provider-request-facts">${requestFact('Services', booking.service_name)}${requestFact('Assigned provider', booking.provider_name)}</dl><ul class="booking-service-line-list">${bookingServiceLines(booking)}</ul></section><section class="provider-request-info-card provider-request-description-card"><p class="categories-eyebrow">CUSTOMER NOTES</p><h2>Request information</h2><p>${esc(booking.problem_description || 'The customer did not add extra details.')}</p><div class="provider-request-attachment"><span>Attachment</span><strong>${photoField}</strong></div>${booking.provider_note ? `<div class="provider-request-provider-note"><span>Your response note</span><p>${esc(booking.provider_note)}</p></div>` : ''}</section></div><aside class="provider-request-detail-aside"><section class="provider-request-info-card"><p class="categories-eyebrow">CUSTOMER</p><h2>${esc(booking.customer_name)}</h2><dl class="provider-request-facts provider-request-facts-stack">${requestFact('Phone number', booking.customer_phone)}${requestFact('Service address', booking.service_address)}</dl></section><section class="provider-request-info-card"><p class="categories-eyebrow">SCHEDULE</p><h2>Appointment details</h2><dl class="provider-request-facts provider-request-facts-stack">${requestFact('Requested date and time', formatDateTime(booking.preferred_at))}${requestFact('Request received', formatDateTime(booking.created_at))}</dl></section><section class="provider-request-response-card"><p class="categories-eyebrow">YOUR RESPONSE</p><h2>${booking.status === 'requested' ? 'Choose what happens next' : `Request ${esc(booking.status.replaceAll('_', ' '))}`}</h2>${statusActions}</section></aside></div>`;
+    const statusActions = '<div class="provider-request-actions"><button class="showcase-submit" type="button" data-request-status="accepted">Approve request</button><button class="provider-decline-button" type="button" data-request-status="declined">Decline request</button></div>';
+    const responseCard = booking.status === 'requested'
+      ? `<section class="provider-request-response-card"><p class="categories-eyebrow">YOUR RESPONSE</p><h2>Choose what happens next</h2>${statusActions}</section>`
+      : '';
+    host.innerHTML = `<header class="provider-request-detail-heading"><div class="provider-request-title-group"><span class="provider-request-title-mark" aria-hidden="true">SR</span><div><p class="categories-eyebrow">SERVICE REQUEST · ${esc(booking.booking_code)}</p><h1>Service request</h1><p class="provider-request-title-subtitle">${esc(booking.customer_name)} <span aria-hidden="true">·</span> ${esc(formatDateTime(booking.preferred_at))}</p></div></div><span class="admin-status-pill status-${esc(booking.status)}">${esc(booking.status.replaceAll('_', ' '))}</span></header><div class="provider-request-detail-layout"><div class="provider-request-detail-main"><section class="provider-request-cost-highlight"><div><p class="categories-eyebrow">TOTAL SERVICE COST</p><span>Amount for all requested services</span></div><strong>${esc(bookingTotalLabel(booking))}</strong></section><section class="provider-request-info-card"><p class="categories-eyebrow">SELECTED SERVICES</p><h2>Services and rates</h2><ul class="booking-service-line-list">${bookingServiceLines(booking)}</ul></section><section class="provider-request-info-card provider-request-description-card"><p class="categories-eyebrow">CUSTOMER NOTES</p><h2>Request information</h2><p>${esc(booking.problem_description || 'The customer did not add extra details.')}</p>${booking.provider_note ? `<div class="provider-request-provider-note"><span>Your response note</span><p>${esc(booking.provider_note)}</p></div>` : ''}</section></div><aside class="provider-request-detail-aside"><section class="provider-request-info-card"><p class="categories-eyebrow">CUSTOMER</p><h2>${esc(booking.customer_name)}</h2><dl class="provider-request-facts provider-request-facts-stack">${requestFact('Phone number', booking.customer_phone)}${requestFact('Service address', booking.service_address)}</dl></section>${responseCard}</aside></div>`;
     host.onclick = async (event) => {
-      const photoLink = event.target.closest('[data-request-photo]');
-      if (photoLink) {
-        event.preventDefault();
-        const previewWindow = window.open('', '_blank');
-        try {
-          const response = await fetch(photoLink.href, { headers: { Authorization: `Bearer ${token()}` } });
-          if (!response.ok) throw new Error('The customer photo could not be opened.');
-          const previewUrl = URL.createObjectURL(await response.blob());
-          if (previewWindow) {
-            previewWindow.location.href = previewUrl;
-          } else {
-            window.location.href = previewUrl;
-          }
-        } catch (error) {
-          previewWindow?.close();
-          message(host, error.message, 'error');
-        }
-        return;
-      }
       const button = event.target.closest('[data-request-status]');
       if (!button) return;
       const status = button.dataset.requestStatus;
@@ -808,9 +787,11 @@
 
   async function showNotifications() {
     const header = document.querySelector('.categories-header');
-    if (!header || !token() || header.querySelector('.notification-summary')) return;
+    if (!header || !token() || header.querySelector('.notification-summary') || header.dataset.notificationState === 'loading' || header.dataset.notificationState === 'loaded') return;
+    header.dataset.notificationState = 'loading';
     try {
       const data = (await request('notifications')).data;
+      if (!header.isConnected || header.querySelector('.notification-summary')) return;
       const unread = data.filter((item) => !item.read_at);
       const panel = document.createElement('details');
       panel.className = 'notification-summary';
@@ -820,7 +801,10 @@
       const signOutButton = actions.querySelector('.signout-button');
       if (signOutButton) actions.insertBefore(panel, signOutButton);
       else actions.append(panel);
-    } catch { /* A notification panel is optional when the session is unavailable. */ }
+      header.dataset.notificationState = 'loaded';
+    } catch {
+      delete header.dataset.notificationState;
+    }
   }
 
   async function loadLogin() {

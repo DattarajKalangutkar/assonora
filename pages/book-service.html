@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#f5f8f6">
   <title>Request a Service | Assonora Local Services</title>
-  <link rel="stylesheet" href="../styles.css?v=20261228-8">
+  <link rel="stylesheet" href="../styles.css?v=20261228-9">
 </head>
 <body class="showcase-page">
   <main class="showcase-shell">
@@ -47,23 +47,25 @@
           </label>
           <label class="showcase-label">
             <span class="booking-label-text">What do you need help with? <span class="booking-required" aria-hidden="true">*</span></span>
-            <textarea id="problem-description" name="problem_description" required rows="4" maxlength="4000" placeholder="Describe the work you need and any helpful details."></textarea>
+            <textarea id="problem-description" name="problem_description" required rows="3" maxlength="4000" placeholder="Describe the work you need and any helpful details."></textarea>
           </label>
-          <div class="showcase-form-grid">
-            <label class="showcase-label">
-              <span class="booking-label-text">Preferred date <span class="booking-required" aria-hidden="true">*</span></span>
-              <input id="preferred-date" name="preferred_date" type="date" required>
-            </label>
-            <label class="showcase-label">
-              <span class="booking-label-text">Preferred time <span class="booking-required" aria-hidden="true">*</span></span>
-              <input id="preferred-time" name="preferred_time" type="time" step="60" required>
-              <small class="booking-field-hint">Choose any available time.</small>
+          <div class="booking-schedule-grid">
+            <div class="booking-date-time-stack">
+              <label class="showcase-label">
+                <span class="booking-label-text">Preferred date <span class="booking-required" aria-hidden="true">*</span></span>
+                <input id="preferred-date" name="preferred_date" type="date" required>
+              </label>
+              <label class="showcase-label">
+                <span class="booking-label-text">Preferred time <span class="booking-required" aria-hidden="true">*</span></span>
+                <input id="preferred-time" name="preferred_time" type="time" step="60" required>
+                <small class="booking-field-hint">Choose any available time.</small>
+              </label>
+            </div>
+            <label class="showcase-label booking-address-field">
+              <span class="booking-label-text">Service address <span class="booking-required" aria-hidden="true">*</span></span>
+              <textarea id="service-address" name="service_address" required rows="3" maxlength="255" placeholder="Enter the full address where the service is needed."></textarea>
             </label>
           </div>
-          <label class="showcase-label">
-            <span class="booking-label-text">Service address <span class="booking-required" aria-hidden="true">*</span></span>
-            <textarea id="service-address" name="service_address" required rows="3" maxlength="255" placeholder="Enter the full address where the service is needed."></textarea>
-          </label>
         </div>
 
         <div class="booking-submit-row">
