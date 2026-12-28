@@ -433,3 +433,8 @@ nav{display:flex;gap:22px;align-items:center;flex-wrap:wrap;font-weight:700}nav 
   .provider-profile-page .profile-summary .profile-avatar{width:52px;height:52px}
   .provider-profile-page .profile-summary .profile-book-top{grid-column:2;grid-row:3;justify-self:start;min-height:38px;margin-top:3px}
 }
+/* iPhone date/time input sizing: constrain both the native control and its grid cell. */
+.booking-schedule-grid,.booking-date-time-stack,.booking-date-time-stack>.showcase-label{width:100%;min-width:0;max-width:100%}
+.booking-date-time-stack input[type="date"],.booking-date-time-stack input[type="time"]{display:block;width:100%;min-width:0;max-width:100%;inline-size:100%;min-inline-size:0;max-inline-size:100%;box-sizing:border-box;padding-right:8px;padding-left:8px}
+.booking-date-time-stack input[type="date"]::-webkit-date-and-time-value,.booking-date-time-stack input[type="time"]::-webkit-date-and-time-value{text-align:left}
+@media(max-width:680px){.booking-schedule-grid{grid-template-columns:minmax(0,1fr);gap:0}.booking-date-time-stack{grid-template-columns:minmax(0,1fr)}.booking-date-time-stack input[type="date"],.booking-date-time-stack input[type="time"]{min-height:46px;font-size:16px}}
