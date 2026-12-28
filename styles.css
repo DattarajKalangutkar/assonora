@@ -455,3 +455,7 @@ nav{display:flex;gap:22px;align-items:center;flex-wrap:wrap;font-weight:700}nav 
 .customer-booking-detail-heading>.customer-booking-detail-status{display:inline-flex;align-items:center;gap:6px;min-height:30px;flex:0 0 auto;padding:6px 10px;border:1px solid currentColor;border-radius:999px;font-size:9px;font-weight:750;letter-spacing:.015em;line-height:1;white-space:nowrap}
 .customer-booking-detail-heading>.customer-booking-detail-status::before{width:6px;height:6px;flex:0 0 6px;border-radius:50%;background:currentColor;content:""}
 @media(max-width:560px){.customer-booking-detail-heading>.customer-booking-detail-status{min-height:28px;padding:5px 8px;font-size:8px}}
+.customer-booking-detail-actions{align-items:center;justify-content:space-between;gap:10px}
+.customer-booking-detail-actions>.customer-booking-back-action{display:inline-flex;align-items:center;justify-content:center;min-height:40px;margin-right:auto;padding:0 14px;border:1px solid #d7e4d9;border-radius:9px;background:#fff;color:#376a47;font-size:10px;font-weight:700;text-decoration:none;box-shadow:0 2px 5px rgba(37,64,48,.035)}
+.customer-booking-detail-actions>.customer-booking-back-action:hover{border-color:#b7cfbb;background:#f2f7f2;color:#285b39}
+@media(max-width:560px){.customer-booking-detail-actions{align-items:stretch;flex-direction:column}.customer-booking-detail-actions>.customer-booking-back-action,.customer-booking-detail-actions>.customer-cancel-booking{width:100%;min-height:42px;margin:0}}
