@@ -70,10 +70,12 @@ function dashboard_handle(string $method, ?string $action): never
             'iiiii', [$id, $id, $id, $id, $id]
         );
         $requests = api_rows(
-            'SELECT b.id, b.booking_code, cu.full_name AS customer_name, cu.phone AS customer_phone, s.name AS service_name,
+            'SELECT b.id, b.booking_code, cu.full_name AS customer_name, cu.phone AS customer_phone,
+                    (SELECT GROUP_CONCAT(bs.service_name ORDER BY bs.id SEPARATOR \', \') FROM booking_services bs WHERE bs.booking_id = b.id) AS service_name,
+                    (SELECT CASE WHEN SUM(bs.rate_type = \'inspection_required\') > 0 THEN NULL ELSE SUM(bs.rate) END FROM booking_services bs WHERE bs.booking_id = b.id) AS service_total,
+                    (SELECT CASE WHEN SUM(bs.rate_type = \'inspection_required\') > 0 THEN \'to_be_confirmed\' WHEN SUM(bs.rate_type = \'starting_from\') > 0 THEN \'starting_from\' ELSE \'fixed\' END FROM booking_services bs WHERE bs.booking_id = b.id) AS service_total_type,
                     b.preferred_at, b.service_address, b.status, b.created_at
-             FROM bookings b JOIN users cu ON cu.id = b.customer_id JOIN provider_services ps ON ps.id = b.provider_service_id
-             JOIN services s ON s.id = ps.service_id WHERE b.provider_id = ? ORDER BY b.created_at DESC LIMIT 8',
+             FROM bookings b JOIN users cu ON cu.id = b.customer_id WHERE b.provider_id = ? ORDER BY b.created_at DESC LIMIT 8',
             'i', [$id]
         );
         $profile = api_row('SELECT verification_status, availability_status FROM provider_profiles WHERE user_id = ?', 'i', [$id]);
@@ -87,9 +89,12 @@ function dashboard_handle(string $method, ?string $action): never
          FROM bookings WHERE customer_id = ?', 'i', [(int)$user['id']]
     );
     $recentBookings = api_rows(
-        'SELECT b.id, b.booking_code, u.full_name AS provider_name, s.name AS service_name, b.preferred_at, b.status, b.agreed_rate
-         FROM bookings b JOIN users u ON u.id = b.provider_id JOIN provider_services ps ON ps.id = b.provider_service_id
-         JOIN services s ON s.id = ps.service_id WHERE b.customer_id = ? ORDER BY b.created_at DESC LIMIT 8',
+        'SELECT b.id, b.booking_code, u.full_name AS provider_name,
+                (SELECT GROUP_CONCAT(bs.service_name ORDER BY bs.id SEPARATOR \', \') FROM booking_services bs WHERE bs.booking_id = b.id) AS service_name,
+                (SELECT CASE WHEN SUM(bs.rate_type = \'inspection_required\') > 0 THEN NULL ELSE SUM(bs.rate) END FROM booking_services bs WHERE bs.booking_id = b.id) AS service_total,
+                (SELECT CASE WHEN SUM(bs.rate_type = \'inspection_required\') > 0 THEN \'to_be_confirmed\' WHEN SUM(bs.rate_type = \'starting_from\') > 0 THEN \'starting_from\' ELSE \'fixed\' END FROM booking_services bs WHERE bs.booking_id = b.id) AS service_total_type,
+                b.preferred_at, b.status, b.agreed_rate
+         FROM bookings b JOIN users u ON u.id = b.provider_id WHERE b.customer_id = ? ORDER BY b.created_at DESC LIMIT 8',
         'i', [(int)$user['id']]
     );
     api_success(['role' => 'customer', 'summary' => $summary, 'recent_bookings' => $recentBookings]);

@@ -32,6 +32,14 @@
     return `${rateType === 'starting_from' ? 'From ' : ''}₹${amount}`;
   };
 
+  const bookingTotalLabel = (booking) => {
+    if (booking.service_total_type === 'to_be_confirmed') return 'Price after provider review';
+    const total = booking.service_total !== undefined ? booking.service_total : booking.agreed_rate;
+    if (total === null || total === undefined) return 'To be confirmed';
+    return formatRate(total, booking.service_total_type === 'starting_from' ? 'starting_from' : 'fixed');
+  };
+  const bookingServiceLines = (booking) => (booking.services || []).map((service) => `<li><span>${esc(service.service_name)}</span><strong>${esc(formatRate(service.rate, service.rate_type))}</strong></li>`).join('');
+
   async function request(route, options = {}) {
     const url = new URL(apiFile.href);
     url.searchParams.set('route', route);
@@ -329,7 +337,47 @@
     serviceSelect.setAttribute('aria-label', 'Service');
     serviceSelect.innerHTML = '<option value="">Choose a service</option>' + (profile.services || []).map((service) => `<option value="${service.id}">${esc(service.service_name)} — ${esc(formatRate(service.rate, service.rate_type))}</option>`).join('');
     const servicePlaceholder = form.querySelector('.booking-service-placeholder');
-    if (servicePlaceholder) servicePlaceholder.replaceWith(serviceSelect);
+    serviceSelect.multiple = true;
+    serviceSelect.size = Math.min(6, Math.max(3, (profile.services || []).length));
+    serviceSelect.required = false;
+    serviceSelect.hidden = true;
+    serviceSelect.options[0].disabled = true;
+    serviceSelect.options[0].selected = false;
+    const servicePicker = document.createElement('div');
+    servicePicker.className = 'booking-service-picker';
+    servicePicker.append(serviceSelect);
+    const serviceChoices = document.createElement('div');
+    serviceChoices.className = 'booking-service-options';
+    serviceChoices.innerHTML = (profile.services || []).map((service) => `<label class="booking-service-option"><input type="checkbox" value="${esc(service.id)}"><span><strong>${esc(service.service_name)}</strong><small>${service.rate_type === 'inspection_required' ? 'Provider will confirm the price after inspection' : service.rate_type === 'starting_from' ? 'Starting price' : 'Fixed price'}</small></span><b>${esc(formatRate(service.rate, service.rate_type))}</b></label>`).join('');
+    servicePicker.append(serviceChoices);
+    const totalSummary = document.createElement('div');
+    totalSummary.className = 'booking-service-total';
+    totalSummary.innerHTML = '<span>Selected services</span><strong class="booking-selected-count">0</strong><span>Combined total</span><strong class="booking-selected-total">Choose services</strong>';
+    servicePicker.append(totalSummary);
+    if (servicePlaceholder) servicePlaceholder.replaceWith(servicePicker);
+    const updateBookingTotal = () => {
+      const selectedServices = Array.from(serviceSelect.selectedOptions)
+        .map((option) => profile.services.find((service) => Number(service.id) === Number(option.value)))
+        .filter(Boolean);
+      totalSummary.querySelector('.booking-selected-count').textContent = String(selectedServices.length);
+      if (selectedServices.length === 0) {
+        totalSummary.querySelector('.booking-selected-total').textContent = 'Choose services';
+        return;
+      }
+      if (selectedServices.some((service) => service.rate_type === 'inspection_required')) {
+        totalSummary.querySelector('.booking-selected-total').textContent = 'Price after provider review';
+        return;
+      }
+      const amount = selectedServices.reduce((sum, service) => sum + Number(service.rate || 0), 0);
+      totalSummary.querySelector('.booking-selected-total').textContent = formatRate(amount, selectedServices.some((service) => service.rate_type === 'starting_from') ? 'starting_from' : 'fixed');
+    };
+    serviceChoices.addEventListener('change', (event) => {
+      const checkbox = event.target.closest('input[type="checkbox"]');
+      if (!checkbox) return;
+      const option = Array.from(serviceSelect.options).find((serviceOption) => serviceOption.value === checkbox.value);
+      if (option) option.selected = checkbox.checked;
+      updateBookingTotal();
+    });
     if (!profile.services?.length) {
       message(form, 'This provider has not added any bookable services yet.', 'error');
       if (submitButton) submitButton.disabled = true;
@@ -362,12 +410,20 @@
         return;
       }
       if (!form.reportValidity()) return;
+      const selectedServiceIds = Array.from(serviceSelect.selectedOptions)
+        .map((option) => Number(option.value))
+        .filter((serviceId) => serviceId > 0);
+      if (selectedServiceIds.length === 0) {
+        message(form, 'Choose at least one service for this booking.', 'error');
+        serviceSelect.focus();
+        return;
+      }
       const button = submitButton;
       setBusy(button, true, 'Sending request…');
       try {
         const result = await request('bookings', { method: 'POST', body: {
           provider_id: Number(providerId),
-          provider_service_id: Number(serviceSelect.value),
+          provider_service_ids: selectedServiceIds,
           problem_description: descriptionInput.value.trim(),
           service_address: addressInput.value.trim(),
           preferred_at: `${dateInput.value}T${timeInput.value}`,
@@ -490,7 +546,7 @@
     };
     activeList.innerHTML = activeBookings.length ? activeBookings.map((booking) => {
       const nextStep = nextSteps[booking.status];
-      return `<article class="provider-active-card"><div class="provider-active-summary"><p class="categories-eyebrow">${esc(booking.booking_code)}</p><h3>${esc(booking.service_name)} <span>for</span> ${esc(booking.customer_name)}</h3><p>${esc(formatDateTime(booking.preferred_at))} · ${esc(booking.service_address)}</p><span class="admin-status-pill status-${esc(booking.status)}">${esc(booking.status.replaceAll('_', ' '))}</span></div><div class="provider-active-actions"><a class="provider-active-view" href="provider-request-view.html?id=${encodeURIComponent(booking.id)}">View details</a><button class="showcase-submit provider-work-action" type="button" data-active-booking="${booking.id}" data-next-status="${nextStep.status}">${nextStep.label}</button></div></article>`;
+      return `<article class="provider-active-card"><div class="provider-active-summary"><p class="categories-eyebrow">${esc(booking.booking_code)}</p><h3>${esc(booking.service_name)} <span>for</span> ${esc(booking.customer_name)}</h3><p>${esc(formatDateTime(booking.preferred_at))} · ${esc(booking.service_address)}</p><p class="provider-active-total">Service total: <strong>${esc(bookingTotalLabel(booking))}</strong></p><span class="admin-status-pill status-${esc(booking.status)}">${esc(booking.status.replaceAll('_', ' '))}</span></div><div class="provider-active-actions"><a class="provider-active-view" href="provider-request-view.html?id=${encodeURIComponent(booking.id)}">View details</a><button class="showcase-submit provider-work-action" type="button" data-active-booking="${booking.id}" data-next-status="${nextStep.status}">${nextStep.label}</button></div></article>`;
     }).join('') : '<p class="api-empty">No approved requests are in progress right now. New requests are available in the service requests list.</p>';
     activeList.onclick = async (event) => {
       const button = event.target.closest('[data-active-booking]');
@@ -537,7 +593,7 @@
           </div>
           <div class="provider-request-side">
             <span class="admin-status-pill status-${esc(booking.status)}">${esc(booking.status.replaceAll('_', ' '))}</span>
-            <span class="provider-request-list-cost"><small>Service total</small><strong>${esc(booking.agreed_rate === null || booking.agreed_rate === undefined ? 'To be confirmed' : formatRate(booking.agreed_rate, 'fixed'))}</strong></span>
+            <span class="provider-request-list-cost"><small>Service total</small><strong>${esc(bookingTotalLabel(booking))}</strong></span>
             <a class="showcase-action" href="provider-request-view.html?id=${encodeURIComponent(booking.id)}">View</a>
           </div>
         </article>`).join('') : `<p class="api-empty">${selectedStatus === 'all' ? 'No service requests have arrived yet. New customer requests will appear here.' : `There are no ${esc(selectedStatus.replaceAll('_', ' '))} requests.`}</p>`;
@@ -552,10 +608,6 @@
       renderRequests();
     });
     renderRequests();
-    const updateStatus = new URLSearchParams(window.location.search).get('updated');
-    if (updateStatus === 'accepted' || updateStatus === 'declined') {
-      message(document.querySelector('.provider-requests-panel'), updateStatus === 'accepted' ? 'Request approved. The customer has been notified.' : 'Request declined. The customer has been notified.');
-    }
     await showNotifications();
   }
 
@@ -572,7 +624,7 @@
     const statusActions = booking.status === 'requested'
       ? '<div class="provider-request-actions"><button class="showcase-submit" type="button" data-request-status="accepted">Approve request</button><button class="provider-decline-button" type="button" data-request-status="declined">Decline request</button></div>'
       : '<p class="provider-request-response-note">You have already responded to this request.</p>';
-    host.innerHTML = `<header class="provider-request-detail-heading"><div class="provider-request-title-group"><span class="provider-request-title-mark" aria-hidden="true">SR</span><div><p class="categories-eyebrow">SERVICE REQUEST · ${esc(booking.booking_code)}</p><h1>${esc(booking.service_name)}</h1><p class="provider-request-title-subtitle">Requested by ${esc(booking.customer_name)}</p></div></div><span class="admin-status-pill status-${esc(booking.status)}">${esc(booking.status.replaceAll('_', ' '))}</span></header><div class="provider-request-detail-layout"><div class="provider-request-detail-main"><section class="provider-request-cost-highlight"><div><p class="categories-eyebrow">SERVICE TOTAL</p><span>Current amount for this booking</span></div><strong>${esc(booking.agreed_rate === null || booking.agreed_rate === undefined ? 'To be confirmed' : formatRate(booking.agreed_rate, 'fixed'))}</strong></section><section class="provider-request-info-card"><p class="categories-eyebrow">SERVICE DETAILS</p><h2>What the customer needs</h2><dl class="provider-request-facts">${requestFact('Service', booking.service_name)}${requestFact('Category', booking.category_name)}${requestFact('Assigned provider', booking.provider_name)}</dl></section><section class="provider-request-info-card provider-request-description-card"><p class="categories-eyebrow">CUSTOMER NOTES</p><h2>Request information</h2><p>${esc(booking.problem_description || 'The customer did not add extra details.')}</p><div class="provider-request-attachment"><span>Attachment</span><strong>${photoField}</strong></div>${booking.provider_note ? `<div class="provider-request-provider-note"><span>Your response note</span><p>${esc(booking.provider_note)}</p></div>` : ''}</section></div><aside class="provider-request-detail-aside"><section class="provider-request-info-card"><p class="categories-eyebrow">CUSTOMER</p><h2>${esc(booking.customer_name)}</h2><dl class="provider-request-facts provider-request-facts-stack">${requestFact('Phone number', booking.customer_phone)}${requestFact('Service address', booking.service_address)}</dl></section><section class="provider-request-info-card"><p class="categories-eyebrow">SCHEDULE</p><h2>Appointment details</h2><dl class="provider-request-facts provider-request-facts-stack">${requestFact('Requested date and time', formatDateTime(booking.preferred_at))}${requestFact('Request received', formatDateTime(booking.created_at))}</dl></section><section class="provider-request-response-card"><p class="categories-eyebrow">YOUR RESPONSE</p><h2>${booking.status === 'requested' ? 'Choose what happens next' : `Request ${esc(booking.status.replaceAll('_', ' '))}`}</h2>${statusActions}</section></aside></div>`;
+    host.innerHTML = `<header class="provider-request-detail-heading"><div class="provider-request-title-group"><span class="provider-request-title-mark" aria-hidden="true">SR</span><div><p class="categories-eyebrow">SERVICE REQUEST · ${esc(booking.booking_code)}</p><h1>${esc(booking.service_name)}</h1><p class="provider-request-title-subtitle">Requested by ${esc(booking.customer_name)}</p></div></div><span class="admin-status-pill status-${esc(booking.status)}">${esc(booking.status.replaceAll('_', ' '))}</span></header><div class="provider-request-detail-layout"><div class="provider-request-detail-main"><section class="provider-request-cost-highlight"><div><p class="categories-eyebrow">SERVICE TOTAL</p><span>Combined amount for selected services</span></div><strong>${esc(bookingTotalLabel(booking))}</strong></section><section class="provider-request-info-card"><p class="categories-eyebrow">SERVICE DETAILS</p><h2>What the customer needs</h2><dl class="provider-request-facts">${requestFact('Services', booking.service_name)}${requestFact('Assigned provider', booking.provider_name)}</dl><ul class="booking-service-line-list">${bookingServiceLines(booking)}</ul></section><section class="provider-request-info-card provider-request-description-card"><p class="categories-eyebrow">CUSTOMER NOTES</p><h2>Request information</h2><p>${esc(booking.problem_description || 'The customer did not add extra details.')}</p><div class="provider-request-attachment"><span>Attachment</span><strong>${photoField}</strong></div>${booking.provider_note ? `<div class="provider-request-provider-note"><span>Your response note</span><p>${esc(booking.provider_note)}</p></div>` : ''}</section></div><aside class="provider-request-detail-aside"><section class="provider-request-info-card"><p class="categories-eyebrow">CUSTOMER</p><h2>${esc(booking.customer_name)}</h2><dl class="provider-request-facts provider-request-facts-stack">${requestFact('Phone number', booking.customer_phone)}${requestFact('Service address', booking.service_address)}</dl></section><section class="provider-request-info-card"><p class="categories-eyebrow">SCHEDULE</p><h2>Appointment details</h2><dl class="provider-request-facts provider-request-facts-stack">${requestFact('Requested date and time', formatDateTime(booking.preferred_at))}${requestFact('Request received', formatDateTime(booking.created_at))}</dl></section><section class="provider-request-response-card"><p class="categories-eyebrow">YOUR RESPONSE</p><h2>${booking.status === 'requested' ? 'Choose what happens next' : `Request ${esc(booking.status.replaceAll('_', ' '))}`}</h2>${statusActions}</section></aside></div>`;
     host.onclick = async (event) => {
       const photoLink = event.target.closest('[data-request-photo]');
       if (photoLink) {
@@ -994,7 +1046,7 @@
       if (count) count.textContent = selected === 'all' ? `${bookings.length} booking${bookings.length === 1 ? '' : 's'}` : `${visible.length} ${selected === 'active' ? 'active ' : ''}booking${visible.length === 1 ? '' : 's'}`;
       list.innerHTML = visible.length ? visible.map((booking) => `<article class="customer-booking-row">
         <div class="customer-booking-main"><p class="categories-eyebrow">${esc(booking.booking_code)}</p><h3>${esc(booking.service_name)}</h3><p class="customer-booking-provider">${esc(booking.provider_name)}</p><p class="customer-booking-meta">${esc(formatDateTime(booking.preferred_at))}</p></div>
-        <div class="customer-booking-cost"><span>Service total</span><strong>${esc(booking.agreed_rate === null || booking.agreed_rate === undefined ? 'To be confirmed' : formatRate(booking.agreed_rate, 'fixed'))}</strong></div>
+        <div class="customer-booking-cost"><span>Service total</span><strong>${esc(bookingTotalLabel(booking))}</strong></div>
         <div class="customer-booking-actions"><span class="admin-status-pill status-${esc(booking.status)}">${esc(booking.status.replaceAll('_', ' '))}</span><a class="showcase-action" href="customer-booking-view.html?id=${encodeURIComponent(booking.id)}">View details</a>${booking.status === 'completed' ? `<button class="tiny-button accept" data-review="${booking.id}">Leave a review</button>` : ''}</div>
       </article>`).join('') : '<p class="api-empty">No bookings match this filter. Try another status or browse services to book one.</p>';
     };
@@ -1054,16 +1106,14 @@
     const finalStatuses = new Set(['declined', 'cancelled']);
     const statusLabel = (booking.status || 'requested').replaceAll('_', ' ');
     const detail = (label, value) => `<div><dt>${esc(label)}</dt><dd>${esc(value || 'Not provided')}</dd></div>`;
-    const currentTotal = booking.agreed_rate === null || booking.agreed_rate === undefined
-      ? 'To be confirmed by the provider'
-      : formatRate(booking.agreed_rate, 'fixed');
+    const currentTotal = bookingTotalLabel(booking);
     const attachment = booking.customer_photo_path
       ? `<div><dt>Attached photo</dt><dd><a href="${esc(booking.customer_photo_path)}" data-customer-booking-photo>View attached photo</a></dd></div>`
       : detail('Attached photo', 'None');
     host.innerHTML = `<header class="customer-booking-detail-heading"><div><p class="categories-eyebrow">BOOKING ${esc(booking.booking_code)}</p><h1>${esc(booking.service_name)}</h1><p>Provider: <strong>${esc(booking.provider_name)}</strong></p></div><span class="admin-status-pill status-${esc(booking.status)}">${esc(statusLabel)}</span></header>
       <section class="customer-booking-total"><div><p class="categories-eyebrow">SERVICE TOTAL</p><strong>${esc(currentTotal)}</strong><span>Current amount for this booking</span></div></section>
       ${finalStatuses.has(booking.status) ? `<section class="customer-booking-status-final"><strong>This booking was ${esc(statusLabel)}.</strong></section>` : `<section class="customer-booking-progress"><p class="categories-eyebrow">BOOKING PROGRESS</p><ol>${statusSteps.map(([status, label], index) => `<li class="${index <= statusIndex ? 'is-complete' : ''} ${status === booking.status ? 'is-current' : ''}"><span>${index < statusIndex ? '✓' : index + 1}</span><strong>${label}</strong></li>`).join('')}</ol></section>`}
-      <div class="customer-booking-detail-grid"><section class="customer-booking-detail-card"><p class="categories-eyebrow">SERVICE INFORMATION</p><h2>What you requested</h2><dl>${detail('Service', booking.service_name)}${detail('Category', booking.category_name)}${detail('Your notes', booking.problem_description)}${detail('Service address', booking.service_address)}${detail('Appointment', formatDateTime(booking.preferred_at))}${detail('Requested on', formatDateTime(booking.created_at))}${attachment}</dl></section><section class="customer-booking-detail-card"><p class="categories-eyebrow">PROVIDER</p><h2>${esc(booking.provider_name)}</h2><dl>${detail('Phone number', booking.provider_phone)}${detail('Provider update', booking.provider_note)}</dl></section></div>
+      <div class="customer-booking-detail-grid"><section class="customer-booking-detail-card"><p class="categories-eyebrow">SERVICE INFORMATION</p><h2>What you requested</h2><ul class="booking-service-line-list">${bookingServiceLines(booking)}</ul><dl>${detail('Your notes', booking.problem_description)}${detail('Service address', booking.service_address)}${detail('Appointment', formatDateTime(booking.preferred_at))}${detail('Requested on', formatDateTime(booking.created_at))}${attachment}</dl></section><section class="customer-booking-detail-card"><p class="categories-eyebrow">PROVIDER</p><h2>${esc(booking.provider_name)}</h2><dl>${detail('Phone number', booking.provider_phone)}${detail('Provider update', booking.provider_note)}</dl></section></div>
       <footer class="customer-booking-detail-actions"><a class="showcase-action" href="customer-dashboard.html">Back to my bookings</a>${['requested', 'accepted'].includes(booking.status) ? `<button class="customer-cancel-booking" type="button" data-cancel-booking="${esc(id)}">Cancel booking</button>` : ''}</footer>`;
     host.onclick = async (event) => {
       const photoLink = event.target.closest('[data-customer-booking-photo]');
@@ -1240,7 +1290,7 @@
     if (!list) return;
     if (count) count.textContent = `${result.data.length} booking${result.data.length === 1 ? '' : 's'}`;
     const statuses = ['requested', 'accepted', 'declined', 'on_the_way', 'in_progress', 'completed', 'cancelled'];
-    list.innerHTML = result.data.length ? result.data.map((booking) => `<tr data-admin-booking="${booking.id}"><td><strong>${esc(booking.booking_code)}</strong><small>${esc(formatDateTime(booking.created_at))}</small></td><td>${esc(booking.customer_name)}</td><td>${esc(booking.provider_name)}</td><td>${esc(booking.service_name)}</td><td>${esc(formatDateTime(booking.preferred_at))}</td><td>${booking.agreed_rate === null ? 'Price pending' : esc(formatRate(booking.agreed_rate, 'fixed'))}</td><td><span class="admin-status-pill status-${esc(booking.status)}">${esc(booking.status.replaceAll('_', ' '))}</span></td><td><div class="admin-booking-update"><select aria-label="Update booking status">${statuses.map((status) => `<option value="${status}" ${status === booking.status ? 'selected' : ''}>${status.replaceAll('_', ' ')}</option>`).join('')}</select><button class="tiny-button accept" type="button" data-save-booking="${booking.id}">Save</button></div></td></tr>`).join('') : '<tr><td colspan="8">No bookings have been submitted yet.</td></tr>';
+    list.innerHTML = result.data.length ? result.data.map((booking) => `<tr data-admin-booking="${booking.id}"><td><strong>${esc(booking.booking_code)}</strong><small>${esc(formatDateTime(booking.created_at))}</small></td><td>${esc(booking.customer_name)}</td><td>${esc(booking.provider_name)}</td><td>${esc(booking.service_name)}</td><td>${esc(formatDateTime(booking.preferred_at))}</td><td>${esc(bookingTotalLabel(booking))}</td><td><span class="admin-status-pill status-${esc(booking.status)}">${esc(booking.status.replaceAll('_', ' '))}</span></td><td><div class="admin-booking-update"><select aria-label="Update booking status">${statuses.map((status) => `<option value="${status}" ${status === booking.status ? 'selected' : ''}>${status.replaceAll('_', ' ')}</option>`).join('')}</select><button class="tiny-button accept" type="button" data-save-booking="${booking.id}">Save</button></div></td></tr>`).join('') : '<tr><td colspan="8">No bookings have been submitted yet.</td></tr>';
     list.onclick = async (event) => {
       const button = event.target.closest('[data-save-booking]');
       if (!button) return;

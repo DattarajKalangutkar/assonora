@@ -151,7 +151,7 @@ function auth_handle(string $action, string $method): never
         );
         $passwordMatches = password_verify($password, $user['password_hash'] ?? '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2uheWG/igi.');
         if (!$user || !$passwordMatches || $user['status'] !== 'active') {
-            api_execute('INSERT INTO login_attempts (email, ip_address) VALUES (?, ?)', 'ss', [$email, $ip]);
+            api_execute('INSERT INTO login_attempts (email, ip_address) VALUES (?, ?)', 'ss', [$identifier, $ip]);
             api_error(401, 'Phone number or admin email and password are incorrect.', 'invalid_credentials');
         }
         api_execute('DELETE FROM login_attempts WHERE email = ?', 's', [$identifier]);

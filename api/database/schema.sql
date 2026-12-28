@@ -101,6 +101,20 @@ CREATE TABLE IF NOT EXISTS bookings (
   KEY idx_booking_provider (provider_id, status, preferred_at)
 ) ENGINE=InnoDB;
 
+CREATE TABLE IF NOT EXISTS booking_services (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  booking_id BIGINT UNSIGNED NOT NULL,
+  provider_service_id BIGINT UNSIGNED NOT NULL,
+  service_name VARCHAR(120) NOT NULL,
+  rate DECIMAL(10,2) NOT NULL,
+  rate_type ENUM('fixed','starting_from','inspection_required') NOT NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT fk_booking_services_booking FOREIGN KEY (booking_id) REFERENCES bookings(id) ON DELETE CASCADE,
+  CONSTRAINT fk_booking_services_provider_service FOREIGN KEY (provider_service_id) REFERENCES provider_services(id) ON DELETE RESTRICT,
+  UNIQUE KEY uq_booking_provider_service (booking_id, provider_service_id),
+  KEY idx_booking_services_booking (booking_id)
+) ENGINE=InnoDB;
+
 CREATE TABLE IF NOT EXISTS reviews (
   id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
   booking_id BIGINT UNSIGNED NOT NULL,
