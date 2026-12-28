@@ -459,3 +459,19 @@ nav{display:flex;gap:22px;align-items:center;flex-wrap:wrap;font-weight:700}nav 
 .customer-booking-detail-actions>.customer-booking-back-action{display:inline-flex;align-items:center;justify-content:center;min-height:40px;margin-right:auto;padding:0 14px;border:1px solid #d7e4d9;border-radius:9px;background:#fff;color:#376a47;font-size:10px;font-weight:700;text-decoration:none;box-shadow:0 2px 5px rgba(37,64,48,.035)}
 .customer-booking-detail-actions>.customer-booking-back-action:hover{border-color:#b7cfbb;background:#f2f7f2;color:#285b39}
 @media(max-width:560px){.customer-booking-detail-actions{align-items:stretch;flex-direction:column}.customer-booking-detail-actions>.customer-booking-back-action,.customer-booking-detail-actions>.customer-cancel-booking{width:100%;min-height:42px;margin:0}}
+.customer-dashboard-page>.customer-bookings-panel{margin-top:16px}
+.customer-dashboard-page .customer-bookings-count{display:inline-flex;align-items:center;justify-content:center;min-height:30px;flex:0 0 auto;padding:5px 11px;border:1px solid #d9e8dc;border-radius:999px;background:#f0f7f1;color:#356b45;font-size:10px;font-weight:700;line-height:1;white-space:nowrap}
+@media(max-width:560px){.customer-dashboard-page>.customer-bookings-panel{margin-top:18px}.customer-dashboard-page .customer-bookings-panel .showcase-panel-heading{align-items:center;gap:10px}.customer-dashboard-page .customer-bookings-count{min-height:28px;padding:5px 9px;font-size:9px}}
+/* Customer dashboard bookings: distinct, easy-to-scan cards. */
+.customer-bookings{gap:12px}
+.customer-bookings>.customer-booking-row{grid-template-columns:minmax(0,1fr) minmax(135px,.42fr) auto;align-items:center;gap:12px;padding:15px;border:1px solid #e1e9e3;border-radius:13px;background:#fff;box-shadow:0 3px 12px rgba(37,64,48,.04);transition:border-color .16s ease,box-shadow .16s ease}
+.customer-bookings>.customer-booking-row:last-child{border-bottom:1px solid #e1e9e3}
+.customer-bookings>.customer-booking-row:hover{border-color:#c8dbcc;box-shadow:0 6px 18px rgba(37,64,48,.07)}
+.customer-booking-main .categories-eyebrow{display:inline-flex;margin:0 0 5px;padding:4px 7px;border:1px solid #e3ece4;border-radius:6px;background:#f7faf7;color:#708276;font-size:8px;letter-spacing:.07em}
+.customer-booking-main h3{font-size:13px;line-height:1.4}
+.customer-booking-service{margin:4px 0 0;color:#718078;font-size:10px;line-height:1.45}
+.customer-booking-cost{min-width:0;padding:10px 12px;border-color:#dce9de;border-radius:10px;background:#f4f8f4}
+.customer-booking-actions{justify-content:flex-end;gap:7px}
+.customer-booking-actions .showcase-action,.customer-booking-actions .tiny-button{min-height:35px;border-radius:8px}
+@media(max-width:760px){.customer-bookings>.customer-booking-row{grid-template-columns:minmax(0,1fr) auto;gap:10px;padding:13px}.customer-booking-cost{grid-column:1;grid-row:2}.customer-booking-actions{grid-column:1/-1;justify-content:flex-start}}
+@media(max-width:430px){.customer-bookings>.customer-booking-row{grid-template-columns:minmax(0,1fr);gap:9px;padding:12px}.customer-booking-cost{grid-column:auto;grid-row:auto}.customer-booking-actions{grid-column:auto}}
