@@ -480,7 +480,7 @@
     const publicLink = document.querySelector('.provider-public-link');
     if (publicLink) publicLink.href = `provider-profile.html?id=${account.id}`;
     const cards = document.querySelectorAll('.metric-card>strong');
-    [data.summary.profile_views_30_days, data.summary.service_requests, data.summary.completed_bookings, data.summary.average_rating].forEach((value, index) => { if (cards[index]) cards[index].textContent = value ?? 0; });
+    [data.summary.profile_views_30_days, data.summary.awaiting_response, data.summary.completed_bookings, data.summary.average_rating].forEach((value, index) => { if (cards[index]) cards[index].textContent = value ?? 0; });
     const activeList = document.querySelector('.provider-dashboard-active-list');
     const activeBookings = bookingsResult.data.filter((booking) => ['accepted', 'on_the_way', 'in_progress'].includes(booking.status));
     const nextSteps = {
@@ -564,24 +564,14 @@
     const id = new URLSearchParams(window.location.search).get('id');
     if (!id || !/^\d+$/.test(id)) throw new Error('This service request could not be found.');
     const booking = (await request(`bookings/${encodeURIComponent(id)}`)).data;
-    const fields = [
-      ['Request number', booking.booking_code],
-      ['Service', booking.service_name],
-      ['Category', booking.category_name],
-      ['Customer', booking.customer_name],
-      ['Customer phone', booking.customer_phone || 'Not provided'],
-      ['Requested date and time', formatDateTime(booking.preferred_at)],
-      ['Service address', booking.service_address],
-      ['Agreed rate', booking.agreed_rate === null ? 'Price to be agreed' : formatRate(booking.agreed_rate, 'fixed')],
-      ['Request received', formatDateTime(booking.created_at)],
-      ['Status', booking.status.replaceAll('_', ' ')],
-      ['Customer’s request details', booking.problem_description || 'No extra details provided'],
-      ['Provider response note', booking.provider_note || 'No response note added'],
-    ];
+    const requestFact = (label, value) => `<div><dt>${esc(label)}</dt><dd>${esc(value || 'Not provided')}</dd></div>`;
     const photoField = booking.customer_photo_path
       ? `<a href="${esc(booking.customer_photo_path)}" data-request-photo>View attached photo</a>`
       : 'No photo attached';
-    host.innerHTML = `<div class="provider-request-detail-heading"><div><p class="categories-eyebrow">${esc(booking.booking_code)}</p><h1>${esc(booking.service_name)} request</h1></div><span class="admin-status-pill status-${esc(booking.status)}">${esc(booking.status.replaceAll('_', ' '))}</span></div><dl class="provider-request-facts">${fields.map(([label, value]) => `<div><dt>${esc(label)}</dt><dd>${esc(value)}</dd></div>`).join('')}<div><dt>Customer photo</dt><dd>${photoField}</dd></div></dl>${booking.status === 'requested' ? '<div class="provider-request-actions"><button class="showcase-submit" type="button" data-request-status="accepted">Approve request</button><button class="provider-decline-button" type="button" data-request-status="declined">Decline request</button></div>' : '<p class="provider-request-response-note">This request has already been responded to.</p>'}`;
+    const statusActions = booking.status === 'requested'
+      ? '<div class="provider-request-actions"><button class="showcase-submit" type="button" data-request-status="accepted">Approve request</button><button class="provider-decline-button" type="button" data-request-status="declined">Decline request</button></div>'
+      : '<p class="provider-request-response-note">You have already responded to this request.</p>';
+    host.innerHTML = `<header class="provider-request-detail-heading"><div class="provider-request-title-group"><span class="provider-request-title-mark" aria-hidden="true">SR</span><div><p class="categories-eyebrow">SERVICE REQUEST · ${esc(booking.booking_code)}</p><h1>${esc(booking.service_name)}</h1><p class="provider-request-title-subtitle">Requested by ${esc(booking.customer_name)}</p></div></div><span class="admin-status-pill status-${esc(booking.status)}">${esc(booking.status.replaceAll('_', ' '))}</span></header><div class="provider-request-detail-layout"><div class="provider-request-detail-main"><section class="provider-request-info-card"><p class="categories-eyebrow">SERVICE DETAILS</p><h2>What the customer needs</h2><dl class="provider-request-facts">${requestFact('Service', booking.service_name)}${requestFact('Category', booking.category_name)}${requestFact('Agreed price', booking.agreed_rate === null ? 'Price to be agreed' : formatRate(booking.agreed_rate, 'fixed'))}${requestFact('Assigned provider', booking.provider_name)}</dl></section><section class="provider-request-info-card provider-request-description-card"><p class="categories-eyebrow">CUSTOMER NOTES</p><h2>Request information</h2><p>${esc(booking.problem_description || 'The customer did not add extra details.')}</p><div class="provider-request-attachment"><span>Attachment</span><strong>${photoField}</strong></div>${booking.provider_note ? `<div class="provider-request-provider-note"><span>Your response note</span><p>${esc(booking.provider_note)}</p></div>` : ''}</section></div><aside class="provider-request-detail-aside"><section class="provider-request-info-card"><p class="categories-eyebrow">CUSTOMER</p><h2>${esc(booking.customer_name)}</h2><dl class="provider-request-facts provider-request-facts-stack">${requestFact('Phone number', booking.customer_phone)}${requestFact('Service address', booking.service_address)}</dl></section><section class="provider-request-info-card"><p class="categories-eyebrow">SCHEDULE</p><h2>Appointment details</h2><dl class="provider-request-facts provider-request-facts-stack">${requestFact('Requested date and time', formatDateTime(booking.preferred_at))}${requestFact('Request received', formatDateTime(booking.created_at))}</dl></section><section class="provider-request-response-card"><p class="categories-eyebrow">YOUR RESPONSE</p><h2>${booking.status === 'requested' ? 'Choose what happens next' : `Request ${esc(booking.status.replaceAll('_', ' '))}`}</h2>${statusActions}</section></aside></div>`;
     host.onclick = async (event) => {
       const photoLink = event.target.closest('[data-request-photo]');
       if (photoLink) {
