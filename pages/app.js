@@ -1091,31 +1091,13 @@
     const statusLabel = (booking.status || 'requested').replaceAll('_', ' ');
     const detail = (label, value) => `<div><dt>${esc(label)}</dt><dd>${esc(value || 'Not provided')}</dd></div>`;
     const currentTotal = bookingTotalLabel(booking);
-    const attachment = booking.customer_photo_path
-      ? `<div><dt>Attached photo</dt><dd><a href="${esc(booking.customer_photo_path)}" data-customer-booking-photo>View attached photo</a></dd></div>`
-      : detail('Attached photo', 'None');
-    host.innerHTML = `<header class="customer-booking-detail-heading"><div><p class="categories-eyebrow">BOOKING ${esc(booking.booking_code)}</p><h1>${esc(booking.service_name)}</h1><p>Provider: <strong>${esc(booking.provider_name)}</strong></p></div><span class="admin-status-pill status-${esc(booking.status)}">${esc(statusLabel)}</span></header>
+    const bookingHeading = `${booking.provider_name} - ${formatDateTime(booking.preferred_at)}`;
+    host.innerHTML = `<header class="customer-booking-detail-heading"><div><p class="categories-eyebrow">BOOKING ${esc(booking.booking_code)}</p><h1>${esc(bookingHeading)}</h1></div><span class="admin-status-pill customer-booking-detail-status status-${esc(booking.status)}">${esc(statusLabel)}</span></header>
       <section class="customer-booking-total"><div><p class="categories-eyebrow">SERVICE TOTAL</p><strong>${esc(currentTotal)}</strong><span>Current amount for this booking</span></div></section>
-      ${finalStatuses.has(booking.status) ? `<section class="customer-booking-status-final"><strong>This booking was ${esc(statusLabel)}.</strong></section>` : `<section class="customer-booking-progress"><p class="categories-eyebrow">BOOKING PROGRESS</p><ol>${statusSteps.map(([status, label], index) => `<li class="${index <= statusIndex ? 'is-complete' : ''} ${status === booking.status ? 'is-current' : ''}"><span>${index < statusIndex ? '✓' : index + 1}</span><strong>${label}</strong></li>`).join('')}</ol></section>`}
-      <div class="customer-booking-detail-grid"><section class="customer-booking-detail-card"><p class="categories-eyebrow">SERVICE INFORMATION</p><h2>What you requested</h2><ul class="booking-service-line-list">${bookingServiceLines(booking)}</ul><dl>${detail('Your notes', booking.problem_description)}${detail('Service address', booking.service_address)}${detail('Appointment', formatDateTime(booking.preferred_at))}${detail('Requested on', formatDateTime(booking.created_at))}${attachment}</dl></section><section class="customer-booking-detail-card"><p class="categories-eyebrow">PROVIDER</p><h2>${esc(booking.provider_name)}</h2><dl>${detail('Phone number', booking.provider_phone)}${detail('Provider update', booking.provider_note)}</dl></section></div>
+      ${finalStatuses.has(booking.status) ? `<section class="customer-booking-status-final"><strong>This booking was ${esc(statusLabel)}.</strong></section>` : `<section class="customer-booking-progress"><p class="categories-eyebrow">BOOKING PROGRESS</p><ol>${statusSteps.map(([status, label], index) => `<li class="${index <= statusIndex ? 'is-complete' : ''} ${status === booking.status ? 'is-current' : ''}"><span>${index < statusIndex ? '&check;' : index + 1}</span><strong>${label}</strong></li>`).join('')}</ol></section>`}
+      <div class="customer-booking-detail-grid"><section class="customer-booking-detail-card"><p class="categories-eyebrow">SERVICE INFORMATION</p><h2>What you requested</h2><ul class="booking-service-line-list">${bookingServiceLines(booking)}</ul><dl>${detail('Your notes', booking.problem_description)}${detail('Service address', booking.service_address)}</dl></section></div>
       <footer class="customer-booking-detail-actions"><a class="showcase-action" href="customer-dashboard.html">Back to my bookings</a>${['requested', 'accepted'].includes(booking.status) ? `<button class="customer-cancel-booking" type="button" data-cancel-booking="${esc(id)}">Cancel booking</button>` : ''}</footer>`;
     host.onclick = async (event) => {
-      const photoLink = event.target.closest('[data-customer-booking-photo]');
-      if (photoLink) {
-        event.preventDefault();
-        const previewWindow = window.open('', '_blank');
-        try {
-          const response = await fetch(photoLink.href, { headers: { Authorization: `Bearer ${token()}` } });
-          if (!response.ok) throw new Error('The attached photo could not be opened.');
-          const previewUrl = URL.createObjectURL(await response.blob());
-          if (previewWindow) previewWindow.location.href = previewUrl;
-          else window.location.href = previewUrl;
-        } catch (error) {
-          previewWindow?.close();
-          message(host, error.message, 'error');
-        }
-        return;
-      }
       const button = event.target.closest('[data-cancel-booking]');
       if (!button || !window.confirm('Cancel this booking?')) return;
       button.disabled = true;
@@ -1129,7 +1111,6 @@
     };
     await showNotifications();
   }
-
   async function loadCustomerActivity() {
     if (!await requireRole('customer')) return;
     const list = document.querySelector('.customer-activity-list');
