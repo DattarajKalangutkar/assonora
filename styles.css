@@ -215,3 +215,15 @@ nav{display:flex;gap:22px;align-items:center;flex-wrap:wrap;font-weight:700}nav 
 
 /* Keep the Google iframe above nearby auth content after it finishes loading. */
 .google-signin-block{position:relative;z-index:3;display:block;overflow:visible}.google-signin-block #google-signin-button{position:relative;z-index:4;display:block;height:48px;min-height:48px;overflow:visible}.google-signin-block #google-signin-button>div{position:relative;z-index:4;height:48px!important;overflow:visible}.google-signin-block #google-signin-button iframe{position:relative;z-index:4;display:block;height:48px!important;max-width:100%;overflow:visible}.auth-divider{position:relative;z-index:1}
+
+@media(max-width:600px){
+  .customer-auth-page .showcase-shell{width:calc(100% - 24px);padding:10px 0 18px}
+  .customer-auth-page .categories-header{position:relative;top:auto;min-height:52px;padding:7px 11px;border-radius:12px}
+  .customer-auth-page .categories-nav,.customer-auth-page .categories-header-actions{display:none}
+  .customer-auth-page .customer-auth-card{width:100%;max-width:440px;margin:14px auto;padding:18px}
+  .customer-auth-page .customer-auth-card h1{font-size:22px}
+  .customer-auth-page .google-signin-block{width:100%;margin:16px 0 13px}
+  .customer-auth-page .google-signin-block #google-signin-button{width:100%;height:52px;min-height:52px}
+  .customer-auth-page .google-signin-block #google-signin-button>div{width:100%!important;height:48px!important}
+  .customer-auth-page .google-signin-block #google-signin-button iframe{height:48px!important;max-width:100%}
+}
