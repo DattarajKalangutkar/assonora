@@ -32,11 +32,12 @@ function providers_handle(string $method, ?string $segment, ?string $action): ne
                        p.profile_image_path, p.availability_status, p.verification_status,
                        COALESCE(ROUND(AVG(r.rating), 1), 0) AS rating, COUNT(DISTINCT r.id) AS review_count,
                        {$startingPriceExpression} AS starting_price,
-                       GROUP_CONCAT(DISTINCT c.name ORDER BY c.sort_order SEPARATOR ', ') AS categories
+                       COALESCE(GROUP_CONCAT(DISTINCT c.name ORDER BY c.sort_order SEPARATOR ', '), MAX(pc.name)) AS categories
                 FROM users u JOIN provider_profiles p ON p.user_id = u.id
                 LEFT JOIN provider_services ps ON ps.provider_id = u.id AND ps.is_active = 1
                 LEFT JOIN services s ON s.id = ps.service_id AND s.is_active = 1
                 LEFT JOIN service_categories c ON c.id = s.category_id AND c.is_active = 1
+                LEFT JOIN service_categories pc ON pc.id = p.provider_category_id AND pc.is_active = 1
                 LEFT JOIN reviews r ON r.provider_id = u.id
                 WHERE u.status = 'active'";
         $types = '';
@@ -52,9 +53,9 @@ function providers_handle(string $method, ?string $segment, ?string $action): ne
             $values[] = $serviceId;
         }
         if ($categoryId !== null) {
-            $sql .= ' AND s.category_id = ?';
-            $types .= 'i';
-            $values[] = $categoryId;
+            $sql .= ' AND (s.category_id = ? OR p.provider_category_id = ?)';
+            $types .= 'ii';
+            array_push($values, $categoryId, $categoryId);
         }
         if ($search !== '') {
             $sql .= ' AND (u.full_name LIKE ? OR p.business_name LIKE ? OR p.service_area LIKE ?)';
@@ -76,14 +77,22 @@ function providers_handle(string $method, ?string $segment, ?string $action): ne
         api_require_role($currentUser, ['admin']);
         $input = api_json_input();
         $name = api_text($input, 'full_name', 120, true);
-        $email = api_email($input);
+        $emailInput = api_text($input, 'email', 254);
+        $email = $emailInput === null || $emailInput === '' ? null : api_email($input);
         $phone = api_text($input, 'phone', 30, true);
+        $phone = preg_replace('/[\s().-]/', '', $phone) ?? '';
+        if (preg_match('/^\+?[0-9]{7,15}$/', $phone) !== 1) {
+            api_error(422, 'Enter a valid provider phone number, including country code.');
+        }
+        $normalizedPhoneSql = "REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(phone, ' ', ''), '-', ''), '.', ''), '(', ''), ')', '')";
+        if (api_row("SELECT id FROM users WHERE role = 'provider' AND {$normalizedPhoneSql} = ? LIMIT 1", 's', [$phone])) {
+            api_error(409, 'Another provider account already uses this phone number.', 'phone_in_use');
+        }
         $password = (string)($input['password'] ?? '');
         $area = api_text($input, 'service_area', 180, true);
         if (strlen($password) < 12 || strlen($password) > 200) {
             api_error(422, 'Set an initial password with at least 12 characters.');
         }
-        $business = api_text($input, 'business_name', 160);
         $bio = api_text($input, 'bio', 4000);
         $address = api_text($input, 'address', 255);
         $categoryId = filter_var($input['provider_category_id'] ?? null, FILTER_VALIDATE_INT);
@@ -94,62 +103,11 @@ function providers_handle(string $method, ?string $segment, ?string $action): ne
         if ($experience === false || $experience < 0 || $experience > 60) {
             api_error(422, 'Enter a valid number of years of experience.');
         }
-        $services = $input['services'] ?? [];
-        if (!is_array($services) || count($services) < 1 || count($services) > 100) {
-            api_error(422, 'Add at least one provider service.');
-        }
-        $validatedServices = [];
-        $selectedServiceIds = [];
-        foreach ($services as $service) {
-            if (!is_array($service)) {
-                api_error(422, 'Each provider service must include a service and rate.');
-            }
-            $serviceId = filter_var($service['service_id'] ?? null, FILTER_VALIDATE_INT);
-            $rateType = (string)($service['rate_type'] ?? 'fixed');
-            $rateValue = $service['rate'] ?? ($rateType === 'inspection_required' ? 0 : null);
-            $rate = filter_var($rateValue, FILTER_VALIDATE_FLOAT);
-            if (!$serviceId || $rate === false || $rate < 0 || $rate > 99999999 || !in_array($rateType, ['fixed', 'starting_from', 'inspection_required'], true)) {
-                api_error(422, 'Enter a valid service and rate.');
-            }
-            if (isset($selectedServiceIds[(int)$serviceId])) {
-                api_error(422, 'Choose each service only once.');
-            }
-            if (!api_row('SELECT id FROM services WHERE id = ? AND category_id = ? AND is_active = 1', 'ii', [(int)$serviceId, (int)$categoryId])) {
-                api_error(422, 'Choose services from the selected provider category.');
-            }
-            $selectedServiceIds[(int)$serviceId] = true;
-            $validatedServices[] = [
-                'service_id' => (int)$serviceId,
-                'rate' => (float)$rate,
-                'rate_type' => $rateType,
-                'notes' => is_string($service['notes'] ?? null) ? substr(trim($service['notes']), 0, 255) : null,
-            ];
-        }
-        $profileImageUploadId = null;
-        if (isset($input['profile_image_upload_id']) && $input['profile_image_upload_id'] !== '') {
-            $profileImageUploadId = filter_var($input['profile_image_upload_id'], FILTER_VALIDATE_INT);
-            $profileImageUpload = $profileImageUploadId
-                ? api_row("SELECT id FROM uploads WHERE id = ? AND owner_id = ? AND purpose = 'provider_profile'", 'ii', [(int)$profileImageUploadId, (int)$currentUser['id']])
-                : null;
-            if (!$profileImageUpload) {
-                api_error(422, 'Choose a provider photo uploaded by this administrator.');
-            }
-        }
         api_db()->begin_transaction();
         try {
             api_query("INSERT INTO users (full_name, email, phone, password_hash, role, status) VALUES (?, ?, ?, ?, 'provider', 'active')", 'ssss', [$name, $email, $phone, password_hash($password, PASSWORD_DEFAULT)]);
             $providerId = (int)api_db()->insert_id;
-            $profileImagePath = $profileImageUploadId ? api_upload_url((int)$profileImageUploadId) : null;
-            api_query('INSERT INTO provider_profiles (user_id, business_name, bio, experience_years, service_area, address, profile_image_path) VALUES (?, ?, ?, ?, ?, ?, ?)', 'ississs', [$providerId, $business, $bio, $experience, $area, $address, $profileImagePath]);
-            if ($profileImageUploadId) {
-                api_execute('UPDATE uploads SET owner_id = ? WHERE id = ? AND owner_id = ?', 'iii', [$providerId, (int)$profileImageUploadId, (int)$currentUser['id']]);
-            }
-            foreach ($validatedServices as $service) {
-                api_query(
-                    'INSERT INTO provider_services (provider_id, service_id, rate, rate_type, notes, is_active) VALUES (?, ?, ?, ?, ?, 1)',
-                    'iidss', [$providerId, $service['service_id'], $service['rate'], $service['rate_type'], $service['notes']]
-                );
-            }
+            api_query('INSERT INTO provider_profiles (user_id, provider_category_id, bio, experience_years, service_area, address) VALUES (?, ?, ?, ?, ?, ?)', 'iisiss', [$providerId, (int)$categoryId, $bio, $experience, $area, $address]);
             api_db()->commit();
         } catch (Throwable $exception) {
             api_db()->rollback();
@@ -202,9 +160,11 @@ function providers_handle(string $method, ?string $segment, ?string $action): ne
             api_error(422, 'Keep at least one service in your price list.');
         }
         $providerCategory = api_row(
-            'SELECT s.category_id
-             FROM provider_services ps JOIN services s ON s.id = ps.service_id
-             WHERE ps.provider_id = ? ORDER BY ps.id LIMIT 1',
+            'SELECT COALESCE(p.provider_category_id, MIN(s.category_id)) AS category_id
+             FROM provider_profiles p
+             LEFT JOIN provider_services ps ON ps.provider_id = p.user_id
+             LEFT JOIN services s ON s.id = ps.service_id
+             WHERE p.user_id = ? GROUP BY p.user_id, p.provider_category_id',
             'i', [$providerId]
         );
         if (!$providerCategory) {
@@ -253,9 +213,11 @@ function providers_handle(string $method, ?string $segment, ?string $action): ne
         $wherePublic = (!$isOwner && !$isAdmin) ? " AND u.status = 'active' AND p.verification_status = 'verified'" : '';
         $profile = api_row(
             'SELECT u.id, u.full_name, u.phone, p.business_name, p.bio, p.experience_years, p.service_area,
-                    p.address, p.profile_image_path, p.verification_status, p.availability_status,
+                    p.address, p.profile_image_path, p.provider_category_id, pc.name AS provider_category_name,
+                    p.verification_status, p.availability_status,
                     COALESCE(ROUND(AVG(r.rating), 1), 0) AS rating, COUNT(DISTINCT r.id) AS review_count
              FROM users u JOIN provider_profiles p ON p.user_id = u.id
+             LEFT JOIN service_categories pc ON pc.id = p.provider_category_id
              LEFT JOIN reviews r ON r.provider_id = u.id WHERE u.id = ?' . $wherePublic . ' GROUP BY u.id',
             'i', [$providerId]
         );

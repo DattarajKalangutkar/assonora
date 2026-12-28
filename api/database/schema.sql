@@ -4,7 +4,7 @@ USE assonora;
 CREATE TABLE IF NOT EXISTS users (
   id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
   full_name VARCHAR(120) NOT NULL,
-  email VARCHAR(254) NOT NULL,
+  email VARCHAR(254) NULL,
   phone VARCHAR(30) NULL,
   google_subject VARCHAR(255) NULL,
   password_hash VARCHAR(255) NOT NULL,
@@ -19,6 +19,7 @@ CREATE TABLE IF NOT EXISTS users (
 
 CREATE TABLE IF NOT EXISTS provider_profiles (
   user_id BIGINT UNSIGNED NOT NULL PRIMARY KEY,
+  provider_category_id BIGINT UNSIGNED NULL,
   business_name VARCHAR(160) NULL,
   bio TEXT NULL,
   experience_years TINYINT UNSIGNED NOT NULL DEFAULT 0,
@@ -30,7 +31,8 @@ CREATE TABLE IF NOT EXISTS provider_profiles (
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   CONSTRAINT fk_provider_profiles_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
-  KEY idx_provider_search (verification_status, availability_status, service_area)
+  KEY idx_provider_search (verification_status, availability_status, service_area),
+  KEY idx_provider_category (provider_category_id)
 ) ENGINE=InnoDB;
 
 CREATE TABLE IF NOT EXISTS service_categories (

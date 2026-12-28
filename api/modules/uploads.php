@@ -61,7 +61,13 @@ function uploads_handle(string $method, ?string $segment): never
         $isPublicProviderPhoto = $upload['purpose'] === 'provider_profile' && api_row("SELECT user_id FROM provider_profiles WHERE user_id = ? AND verification_status = 'verified'", 'i', [(int)$upload['owner_id']]) !== null;
         if (!$isPublicProviderPhoto) {
             $user = api_authenticate();
-            if ((int)$upload['owner_id'] !== (int)$user['id'] && $user['role'] !== 'admin') {
+            $isBookingProvider = $upload['purpose'] === 'service_request'
+                && $user['role'] === 'provider'
+                && api_row(
+                    'SELECT id FROM bookings WHERE provider_id = ? AND customer_photo_path = ?',
+                    'is', [(int)$user['id'], api_upload_url($uploadId)]
+                ) !== null;
+            if ((int)$upload['owner_id'] !== (int)$user['id'] && $user['role'] !== 'admin' && !$isBookingProvider) {
                 api_error(404, 'That file could not be found.');
             }
         }

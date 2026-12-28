@@ -97,7 +97,7 @@ function bookings_handle(string $method, ?string $segment, ?string $action): nev
         $detail = api_row(
             'SELECT b.id, b.booking_code, b.customer_id, cu.full_name AS customer_name, cu.phone AS customer_phone,
                     b.provider_id, pu.full_name AS provider_name, s.name AS service_name, c.name AS category_name,
-                    b.problem_description, b.service_address, b.preferred_at, b.agreed_rate, b.status, b.provider_note, b.created_at
+                    b.problem_description, b.service_address, b.preferred_at, b.agreed_rate, b.customer_photo_path, b.status, b.provider_note, b.created_at
              FROM bookings b JOIN users cu ON cu.id = b.customer_id JOIN users pu ON pu.id = b.provider_id
              JOIN provider_services ps ON ps.id = b.provider_service_id JOIN services s ON s.id = ps.service_id
              JOIN service_categories c ON c.id = s.category_id WHERE b.id = ?', 'i', [$bookingId]

@@ -116,7 +116,22 @@ function auth_handle(string $action, string $method): never
 
     if ($action === 'login' && $method === 'POST') {
         $input = api_json_input();
-        $email = api_email($input);
+        $identifier = api_text($input, 'identifier', 254);
+        if ($identifier === null || $identifier === '') {
+            $identifier = api_text($input, 'email', 254, true);
+        }
+        $identifier = trim((string)$identifier);
+        $isAdminEmail = filter_var($identifier, FILTER_VALIDATE_EMAIL) !== false;
+        if ($isAdminEmail) {
+            $identifier = strtolower($identifier);
+            $userRole = 'admin';
+        } else {
+            $identifier = auth_normalize_phone($identifier);
+            if (preg_match('/^\+?[0-9]{7,15}$/', $identifier) !== 1) {
+                api_error(422, 'Enter a valid provider phone number or admin email address.');
+            }
+            $userRole = 'provider';
+        }
         $password = (string)($input['password'] ?? '');
         if ($password === '' || strlen($password) > 200) {
             api_error(422, 'Please enter your password.');
@@ -125,22 +140,22 @@ function auth_handle(string $action, string $method): never
         $attempts = api_row(
             'SELECT COUNT(*) AS total FROM login_attempts
              WHERE (email = ? OR ip_address = ?) AND attempted_at >= UTC_TIMESTAMP() - INTERVAL 15 MINUTE',
-            'ss', [$email, $ip]
+            'ss', [$identifier, $ip]
         );
         if ((int)($attempts['total'] ?? 0) >= 5) {
             header('Retry-After: 900');
             api_error(429, 'Too many sign-in attempts. Please wait 15 minutes and try again.', 'login_rate_limited');
         }
         $user = api_row(
-            'SELECT id, full_name, email, phone, password_hash, role, status FROM users WHERE email = ? LIMIT 1',
-            's', [$email]
+            "SELECT id, full_name, email, phone, password_hash, role, status FROM users WHERE role = ? AND " . ($isAdminEmail ? 'email = ?' : "REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(phone, ' ', ''), '-', ''), '.', ''), '(', ''), ')', '') = ?") . ' LIMIT 1',
+            'ss', [$userRole, $identifier]
         );
         $passwordMatches = password_verify($password, $user['password_hash'] ?? '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2uheWG/igi.');
         if (!$user || !$passwordMatches || $user['status'] !== 'active') {
             api_execute('INSERT INTO login_attempts (email, ip_address) VALUES (?, ?)', 'ss', [$email, $ip]);
-            api_error(401, 'Email or password is incorrect.', 'invalid_credentials');
+            api_error(401, 'Phone number or admin email and password are incorrect.', 'invalid_credentials');
         }
-        api_execute('DELETE FROM login_attempts WHERE email = ?', 's', [$email]);
+        api_execute('DELETE FROM login_attempts WHERE email = ?', 's', [$identifier]);
         unset($user['password_hash'], $user['status']);
         api_success(auth_create_session($user));
     }

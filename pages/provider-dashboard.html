@@ -1,11 +1,11 @@
-﻿<!doctype html>
+<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f5f8f6">
   <title>Provider Dashboard | Assonora</title>
-  <link rel="stylesheet" href="../styles.css?v=20261224-3">
+  <link rel="stylesheet" href="../styles.css?v=20261228-13">
 </head>
 <body class="showcase-page">
   <main class="showcase-shell provider-dashboard-page">
@@ -20,17 +20,17 @@
     </section>
     <section class="metric-grid provider-dashboard-metrics" aria-label="Provider performance summary">
       <article class="metric-card"><span class="metric-icon metric-blue" aria-hidden="true">◎</span><span>Profile views</span><strong>—</strong><small>Views in the last 30 days</small></article>
-      <article class="metric-card"><span class="metric-icon metric-green" aria-hidden="true">▣</span><span>Service requests</span><strong>—</strong><small>Requests received</small></article>
-      <article class="metric-card"><span class="metric-icon metric-indigo" aria-hidden="true">✓</span><span>Jobs completed</span><strong>—</strong><small>Completed bookings</small></article>
+      <a class="metric-card provider-request-metric" href="provider-requests.html"><span class="metric-icon metric-green" aria-hidden="true">▣</span><span>Service requests</span><strong>—</strong><small>Open your requests</small></a>
+      <a class="metric-card provider-request-metric" href="provider-requests.html?status=completed"><span class="metric-icon metric-indigo" aria-hidden="true">✓</span><span>Jobs completed</span><strong>—</strong><small>View completed requests</small></a>
       <article class="metric-card"><span class="metric-icon metric-gold" aria-hidden="true">★</span><span>Average rating</span><strong>—</strong><small>Customer feedback</small></article>
     </section>
     <section class="provider-dashboard-content">
       <section class="showcase-panel dashboard-requests" id="provider-requests">
         <div class="showcase-panel-heading">
-          <div><p class="categories-eyebrow">Your incoming work</p><h2>Recent service requests</h2></div>
-          <span class="provider-panel-note">Respond promptly to keep customers updated</span>
+          <div><p class="categories-eyebrow">Your incoming work</p><h2>Service requests</h2></div>
+          <a class="provider-requests-open-link" href="provider-requests.html">View all requests</a>
         </div>
-        <p class="api-empty">Loading service requests…</p>
+        <div class="provider-dashboard-active-list"><p class="api-empty">Loading approved requests…</p></div>
       </section>
       <aside class="showcase-panel provider-dashboard-profile">
         <div class="showcase-panel-heading">
@@ -44,6 +44,6 @@
       </aside>
     </section>
   </main>
-  <script src="app.js?v=20261224-6" defer></script>
+  <script src="app.js?v=20261228-13" defer></script>
 </body>
 </html>

@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f8f6">
+  <title>Service requests | Assonora</title>
+  <link rel="stylesheet" href="../styles.css?v=20261228-11">
+</head>
+<body class="showcase-page">
+  <main class="showcase-shell provider-requests-page">
+    <header class="categories-header"></header>
+    <section class="provider-requests-heading">
+      <div>
+        <p class="categories-eyebrow">YOUR INCOMING WORK</p>
+        <h1>Service requests</h1>
+        <p>Review customer requests and respond to each one.</p>
+      </div>
+      <span class="provider-requests-count">Loading requests…</span>
+    </section>
+    <section class="showcase-panel provider-requests-panel" aria-label="Service request list">
+      <div class="provider-requests-toolbar">
+        <label for="provider-request-status">Filter by status</label>
+        <select id="provider-request-status" class="provider-request-status-filter">
+          <option value="all">All requests</option>
+          <option value="requested">New</option>
+          <option value="accepted">Approved</option>
+          <option value="declined">Declined</option>
+          <option value="on_the_way">On the way</option>
+          <option value="in_progress">In progress</option>
+          <option value="completed">Completed</option>
+          <option value="cancelled">Cancelled</option>
+        </select>
+      </div>
+      <div class="provider-requests-list"><p class="api-empty">Loading service requests…</p></div>
+    </section>
+  </main>
+  <script src="app.js?v=20261228-11" defer></script>
+</body>
+</html>
